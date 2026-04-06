@@ -207,6 +207,28 @@ header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;dis
 ::-webkit-scrollbar-thumb{background:var(--bd);border-radius:2px;}
 /* summary bar scrollable */
 .sb{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;}
+/* Overdue task highlight */
+.dtask.overdue-task{border-left:3px solid #ef4444!important;background:rgba(127,29,29,.18)!important;animation:pulseRed 2s infinite;}
+.chip.overdue-task{border-left:3px solid #ef4444!important;background:rgba(127,29,29,.18)!important;}
+@keyframes pulseRed{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}50%{box-shadow:0 0 0 3px rgba(239,68,68,.25)}}
+.overdue-badge{display:inline-flex;align-items:center;gap:2px;padding:1px 5px;border-radius:3px;font-size:8px;font-family:'DM Mono',monospace;font-weight:700;background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.5);color:#f87171;}
+/* L5 Roadblock Register */
+.rb-table-wrap{overflow:auto;border:1px solid var(--bd);border-radius:8px;margin-top:12px;}
+.rb-table{width:100%;border-collapse:collapse;font-family:'DM Mono',monospace;font-size:10px;}
+.rb-table th{background:var(--sf2);padding:7px 10px;text-align:left;border-bottom:2px solid var(--bd);color:var(--mu);font-size:9px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;position:sticky;top:0;z-index:5;}
+.rb-table td{padding:7px 10px;border-bottom:1px solid var(--bd);vertical-align:middle;}
+.rb-table tr:hover td{background:var(--sf2);}
+.rb-table tr.resolved-row td{opacity:.45;}
+.rb-table tr.overdue-row td:first-child{border-left:3px solid #ef4444;}
+.rb-table tr.overdue-row{background:rgba(127,29,29,.08);}
+.imp-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;}
+.l5-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.l5-filter{display:flex;gap:4px;flex-wrap:wrap;}
+.l5-stat{background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:6px 12px;font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);}
+.l5-stat strong{font-size:13px;display:block;color:var(--tx);}
+.l5-stat.ov strong{color:#f87171;}
+.l5-stat.open strong{color:var(--ac4);}
+.l5-stat.res strong{color:#34d399;}
 </style>
 </head>
 <body>
@@ -218,6 +240,8 @@ header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;dis
     <button class="tab-btn" onclick="switchTab('l2',this)">L2 · Takt Matrix</button>
     <button class="tab-btn" onclick="switchTab('l3',this)">L3 · 6-Wk Lookahead</button>
     <button class="tab-btn" onclick="switchTab('l4',this)">L4 · Weekly Plan</button>
+    <button class="tab-btn" id="l5tab" onclick="switchTab('l5',this)" style="border:1px solid rgba(239,68,68,.35);color:#f87171">⚠ Roadblocks</button>
+    <button class="tab-btn" onclick="switchTab('l6',this)" style="border:1px solid rgba(0,212,170,.3);color:var(--ac)">📊 Report</button>
   </nav>
   <div class="hdr-acts">
     <button class="btn" onclick="openImport()">⬆ Import</button>
@@ -344,6 +368,73 @@ header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;dis
         <div id="l4Ppc"></div>
         <div class="dg" id="dg"></div>
       </div>
+
+      <!-- L5 ROADBLOCK REGISTER -->
+      <div id="l5" class="view">
+        <div class="ph">
+          <div class="pt">Roadblock &amp; Constraint Register <span class="pill">TIMMESS</span></div>
+          <div class="ps">All roadblocks across all levels · Filter by category, status or block · Click to resolve or delete</div>
+        </div>
+        <div class="l5-toolbar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="l5Stats"></div>
+          <div class="l5-filter" id="l5Filters">
+            <button class="cpf active" data-cf="all"     onclick="l5Filter(this)">All</button>
+            <button class="cpf" data-cf="open"    onclick="l5Filter(this)">🔴 Open</button>
+            <button class="cpf" data-cf="overdue" onclick="l5Filter(this)">⚡ Overdue</button>
+            <button class="cpf" data-cf="T"   onclick="l5Filter(this)">🔧 Tools</button>
+            <button class="cpf" data-cf="I"   onclick="l5Filter(this)">📋 Info</button>
+            <button class="cpf" data-cf="M1"  onclick="l5Filter(this)">👷 Manpower</button>
+            <button class="cpf" data-cf="M2"  onclick="l5Filter(this)">📦 Materials</button>
+            <button class="cpf" data-cf="E"   onclick="l5Filter(this)">⚙️ Equipment</button>
+            <button class="cpf" data-cf="S1"  onclick="l5Filter(this)">⛑ Safety</button>
+            <button class="cpf" data-cf="S2"  onclick="l5Filter(this)">🚧 Space</button>
+            <button class="cpf" data-cf="resolved" onclick="l5Filter(this)">✓ Resolved</button>
+          </div>
+          <button class="btn danger" style="margin-left:auto" onclick="openRbModal('l5')">⚠ Add Roadblock</button>
+        </div>
+        <div class="rb-table-wrap" id="l5Table"></div>
+      </div>
+
+      <!-- L6 REPORT -->
+      <div id="l6" class="view">
+        <div class="ph">
+          <div class="pt">📊 PPC Report <span class="pill">Daily &amp; Weekly</span></div>
+          <div class="ps">Track Plan vs Actual · Log miss causes (TIMMESS) · Pareto analysis · Export full report</div>
+        </div>
+        <!-- Top controls -->
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--mu)">Report Period:</div>
+          <input type="date" id="rpFrom" class="tks" style="width:140px" value="2026-01-05">
+          <span style="color:var(--mu);font-size:10px;font-family:'DM Mono',monospace">→</span>
+          <input type="date" id="rpTo" class="tks" style="width:140px" value="2026-06-30">
+          <button class="btn pri" onclick="renderL6()">Generate Report</button>
+          <button class="btn" onclick="exportReportXLSX()">⬇ Export Report</button>
+        </div>
+        <!-- KPI strip -->
+        <div id="l6Kpi" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"></div>
+        <!-- Main report grid -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <!-- Weekly PPC trend chart -->
+          <div class="ppcd" id="l6WeeklyChart" style="min-height:200px"></div>
+          <!-- Daily PPC heatmap -->
+          <div class="ppcd" id="l6DailyHeat" style="min-height:200px"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <!-- Pareto of miss causes -->
+          <div class="ppcd" id="l6Pareto" style="min-height:200px"></div>
+          <!-- Miss causes by block -->
+          <div class="ppcd" id="l6ByBlock" style="min-height:200px"></div>
+        </div>
+        <!-- Miss log table -->
+        <div class="ppcd">
+          <div class="ppct" style="display:flex;align-items:center;justify-content:space-between">
+            <span>Miss Log — Planned Tasks Not Completed</span>
+            <button class="btn danger" onclick="openMissModal()" style="font-size:9px;padding:3px 9px">+ Log Miss</button>
+          </div>
+          <div id="l6MissTable" style="overflow:auto;max-height:260px"></div>
+        </div>
+      </div>
+
     </div><!-- /mc-wrap -->
 
     <!-- CONSTRAINT PANEL -->
@@ -397,7 +488,8 @@ header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;dis
 <!-- ROADBLOCK MODAL -->
 <div class="mo" id="rbMo">
   <div class="md">
-    <h3>Add Roadblock / Constraint <span style="font-size:11px;color:var(--mu);font-family:'DM Mono',monospace;font-weight:400">(TIMMESS)</span></h3>
+    <h3 id="rbMoTitle">Add Roadblock / Constraint <span style="font-size:11px;color:var(--mu);font-family:'DM Mono',monospace;font-weight:400">(TIMMESS)</span></h3>
+    <input type="hidden" id="rbEditId" value="">
     <div class="mf"><label>Description</label><textarea id="rbDesc" placeholder="Describe the constraint or roadblock…" style="min-height:60px"></textarea></div>
     <div class="mf"><label>Category (TIMMESS)</label>
       <select id="rbCat">
@@ -489,6 +581,51 @@ header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;dis
   </div>
 </div>
 
+<!-- MISS LOG MODAL -->
+<div class="mo" id="missMo">
+  <div class="md">
+    <h3>Log Missed Task <span style="font-size:11px;color:var(--mu);font-family:'DM Mono',monospace;font-weight:400">— PPC miss cause</span></h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="mf"><label>Week (Start Date)</label><input type="date" id="msWk" class="tks" style="width:100%"></div>
+      <div class="mf"><label>Day</label>
+        <select id="msDay"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option></select>
+      </div>
+    </div>
+    <div class="mf"><label>Task / Activity</label><input type="text" id="msTask" placeholder="e.g. Formwork Blk3 FL-05"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="mf"><label>Block</label>
+        <select id="msBlock">
+          <option value="">All / General</option>
+          <option value="blk6">OCD Block 6</option><option value="blk5">PBD Block 5</option>
+          <option value="blk4">PBD Block 4</option><option value="blk3">PBD Block 3</option>
+          <option value="blk2">PBD Block 2</option><option value="blk1">PBD Block 1</option>
+        </select>
+      </div>
+      <div class="mf"><label>Trade</label>
+        <select id="msTrade"><option>RC</option><option>Arch</option><option>ME</option><option>Plumbing</option><option>Fire</option><option>ACMV</option><option>BMS</option><option>Lift</option><option>TC</option><option>General</option></select>
+      </div>
+    </div>
+    <div class="mf"><label>Miss Cause (TIMMESS)</label>
+      <select id="msCause">
+        <option value="T">🔧 T · Tools (scaffold, formwork, crane not available)</option>
+        <option value="I">📋 I · Information (drawing not approved, MOS pending)</option>
+        <option value="M1">👷 M · Manpower (insufficient workers, absenteeism)</option>
+        <option value="M2">📦 M · Materials (delivery delay, wrong spec delivered)</option>
+        <option value="E">⚙️ E · Equipment (plant breakdown, not mobilised)</option>
+        <option value="S1">⛑ S · Safety (stop-work order, incident, inspection hold)</option>
+        <option value="S2">🚧 S · Space/Access (area blocked, staging conflict)</option>
+        <option value="O">⛈ O · Other / Weather / Client change</option>
+      </select>
+    </div>
+    <div class="mf"><label>Detail / Root Cause</label><textarea id="msDetail" placeholder="Describe what specifically caused the miss and immediate action taken…" style="min-height:60px"></textarea></div>
+    <div class="mf"><label>Raised By</label><input type="text" id="msBy" placeholder="Name / Role"></div>
+    <div class="ma">
+      <button class="btn" onclick="closeMiss()">Cancel</button>
+      <button class="btn pri" onclick="saveMiss()">Save Miss ▶</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -509,6 +646,10 @@ const EL3={};      // wKey→[extras]
 const EL4={};      // wKey→[extras]
 const RB=[];       // [{id,cat,desc,block,phase,due,owner,impact,action,level,resolved,createdAt}]
 const PPC_H={};    // wKey→{planned,done}  weekly history
+const MISS_LOG={}; // wKey→[{id,task,block,trade,day,cause,causeDetail,raisedBy,createdAt}]
+// Cause categories aligned with TIMMESS
+const MISS_CAUSES={T:'T · Tools/Formwork',I:'I · Information/Drawing',M1:'M · Manpower',M2:'M · Materials',E:'E · Equipment',S1:'S · Safety',S2:'S · Space/Access',O:'O · Other/Weather'};
+const MISS_COLORS={T:'#a78bfa',I:'#60a5fa',M1:'#fbbf24',M2:'#f472b6',E:'#fb923c',S1:'#f87171',S2:'#34d399',O:'#6b7280'};
 
 let _smKey=null,_smFrom=null,_rbLevel='l1';
 let _wkOff=0,_l3b=null,_l4b=null,_cpFilter='all',_cpOpen=false;
@@ -667,14 +808,21 @@ function computePpcByTrade(wk,blkFilter){
 // ══════════════════════════════════════════════════════
 //  ROADBLOCK SYSTEM
 // ══════════════════════════════════════════════════════
-function openRbModal(level){_rbLevel=level;closeAllModals();document.getElementById('rbMo').classList.add('open');}
+function openRbModal(level){
+  _rbLevel=level;
+  closeAllModals();
+  document.getElementById('rbEditId').value='';
+  document.getElementById('rbMoTitle').innerHTML='Add Roadblock / Constraint <span style="font-size:11px;color:var(--mu);font-family:\'DM Mono\',monospace;font-weight:400">(TIMMESS)</span>';
+  document.getElementById('rbMo').classList.add('open');
+}
 function closeRb(){document.getElementById('rbMo').classList.remove('open');}
 
 function saveRb(){
   const desc=document.getElementById('rbDesc').value.trim();
   if(!desc){alert('Please enter a description');return;}
-  RB.push({
-    id:Date.now(),
+  const id=parseInt(document.getElementById('rbEditId').value)||0;
+  const entry={
+    id:id||Date.now(),
     cat:document.getElementById('rbCat').value,
     desc,
     block:document.getElementById('rbBlk').value,
@@ -686,23 +834,46 @@ function saveRb(){
     level:_rbLevel,
     resolved:false,
     createdAt:new Date().toISOString(),
-  });
+  };
+  if(id){const i=RB.findIndex(r=>r.id===id);if(i>-1){entry.resolved=RB[i].resolved;entry.createdAt=RB[i].createdAt;RB[i]=entry;}else RB.push(entry);}
+  else RB.push(entry);
   closeRb();
-  ['rbDesc','rbOwner','rbAction'].forEach(id=>document.getElementById(id).value='');
+  ['rbDesc','rbOwner','rbAction'].forEach(id2=>document.getElementById(id2).value='');
   document.getElementById('rbDue').value='';
+  document.getElementById('rbEditId').value='';
   renderAllRb();
+  renderL1();
   reRenderCurrent();
-  showToast('Roadblock logged ✓');
+  showToast(`Roadblock ${id?'updated':'logged'} ✓`);
+}
+
+function editRb(id){
+  const r=RB.find(x=>x.id===id);if(!r)return;
+  _rbLevel=r.level;
+  document.getElementById('rbEditId').value=r.id;
+  document.getElementById('rbMoTitle').innerHTML='Edit Roadblock <span style="font-size:11px;color:var(--ac4);font-family:\'DM Mono\',monospace;font-weight:400">— updating existing</span>';
+  document.getElementById('rbDesc').value=r.desc;
+  document.getElementById('rbCat').value=r.cat;
+  document.getElementById('rbBlk').value=r.block||'';
+  document.getElementById('rbPhase').value=r.phase||'';
+  document.getElementById('rbDue').value=r.due||'';
+  document.getElementById('rbOwner').value=r.owner||'';
+  document.getElementById('rbImpact').value=r.impact||'high';
+  document.getElementById('rbAction').value=r.action||'';
+  closeAllModals();
+  document.getElementById('rbMo').classList.add('open');
 }
 
 function resolveRb(id){
   const r=RB.find(x=>x.id===id);if(r) r.resolved=!r.resolved;
   renderAllRb();
+  if(document.getElementById('l5').classList.contains('active')) renderL5();
 }
 
 function deleteRb(id){
   const i=RB.findIndex(x=>x.id===id);if(i>-1)RB.splice(i,1);
   renderAllRb();
+  if(document.getElementById('l5').classList.contains('active')) renderL5();
 }
 
 function rbCard(r){
@@ -736,7 +907,11 @@ function renderAllRb(){
   const ov=RB.filter(r=>!r.resolved&&r.due&&daysFromNow(r.due)<0).length;
   document.getElementById('cpBdg').textContent=`${open} open${ov?` · ${ov} overdue`:''}`;
   document.getElementById('cpSt').textContent=`Total: ${RB.length} · Resolved: ${RB.length-open} · Open: ${open}`;
+  // Update L5 tab badge
+  const l5t=document.getElementById('l5tab');
+  if(l5t) l5t.textContent=`⚠ Roadblocks${ov?` (${ov}⚡)`:''}`;
   renderCpGrid();
+  if(document.getElementById('l5').classList.contains('active')) renderL5();
 }
 
 function renderCpGrid(){
@@ -807,14 +982,23 @@ function saveSM(){
 // ══════════════════════════════════════════════════════
 function renderL1(){
   const TODAY=new Date('2026-03-03');
-  let tot=0,done=0,del=0,con=0,inp=0;
-  BLOCKS.forEach(b=>b.phases.forEach(p=>{tot++;const s=getS(pKey(b.id,p.name));if(s.status==='complete')done++;else if(s.status==='delayed')del++;else if(s.status==='constrained')con++;else if(s.status==='in-progress')inp++;}));
+  let tot=0,done=0,del=0,con=0,inp=0,ov=0;
+  BLOCKS.forEach(b=>b.phases.forEach(p=>{
+    tot++;const s=getS(pKey(b.id,p.name));
+    const phEnd=new Date(p.end);
+    if(s.status==='complete')done++;
+    else if(s.status==='delayed')del++;
+    else if(s.status==='constrained')con++;
+    else if(s.status==='in-progress')inp++;
+    if(phEnd<TODAY&&s.status!=='complete')ov++;
+  }));
   document.getElementById('l1Sum').innerHTML=`
     <div class="sk"><div class="sv">${tot}</div><div class="sl2">Phases</div></div>
     <div class="sk" style="border-color:rgba(59,130,246,.3)"><div class="sv" style="color:#60a5fa">${inp}</div><div class="sl2">In Progress</div></div>
     <div class="sk" style="border-color:rgba(16,185,129,.3)"><div class="sv">${done}</div><div class="sl2">Complete</div></div>
     <div class="sk" style="border-color:rgba(239,68,68,.3)"><div class="sv" style="color:#f87171">${del}</div><div class="sl2">Delayed</div></div>
     <div class="sk" style="border-color:rgba(245,158,11,.3)"><div class="sv" style="color:var(--ac4)">${con}</div><div class="sl2">Constrained</div></div>
+    ${ov?`<div class="sk" style="border-color:rgba(239,68,68,.6);animation:pulseRed 2s infinite"><div class="sv" style="color:#f87171">${ov}</div><div class="sl2">⚡ Overdue</div></div>`:''}
     <div class="sk" style="border-color:rgba(239,68,68,.3)"><div class="sv" style="color:#f87171;font-size:14px">${RB.filter(r=>!r.resolved).length}</div><div class="sl2">Open RBs</div></div>
     <div class="sk"><div class="sv" style="font-size:13px">Dec'27</div><div class="sl2">Target TOP</div></div>
   `;
@@ -832,17 +1016,24 @@ function renderL1(){
     const hasDel=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='delayed');
     const hasCon=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='constrained');
     const hasInP=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='in-progress');
+    const hasOv=blk.phases.some(p=>new Date(p.end)<TODAY&&getS(pKey(blk.id,p.name)).status!=='complete');
     const allD=blk.phases.every(p=>getS(pKey(blk.id,p.name)).status==='complete');
     const bst=allD?'complete':hasDel?'delayed':hasCon?'constrained':hasInP?'in-progress':'not-started';
     const bsm=SM[bst];
     const rbCnt=RB.filter(r=>!r.resolved&&r.block===blk.id).length;
+    const blkOvCnt=blk.phases.filter(p=>new Date(p.end)<TODAY&&getS(pKey(blk.id,p.name)).status!=='complete').length;
     const card=document.createElement('div');card.className=`mc ${blk.id}`;
+    if(hasOv) card.style.cssText='border-color:rgba(239,68,68,.5);box-shadow:0 0 0 1px rgba(239,68,68,.15);';
     card.innerHTML=`
       <div class="mc-top">
-        <div><div class="mc-ph">${blk.id.toUpperCase()}</div><div class="mc-t">${blk.name}</div></div>
+        <div>
+          <div class="mc-ph">${blk.id.toUpperCase()}</div>
+          <div class="mc-t">${blk.name}</div>
+        </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
           <span class="sc ${bsm.c}" onclick="openSM('${blk.id}','${blk.phases[0].name}','l1')">${bsm.l}</span>
-          ${rbCnt?`<span style="background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:20px;padding:1px 6px;font-size:8px;font-family:DM Mono,monospace">⚠ ${rbCnt} roadblock${rbCnt>1?'s':''}</span>`:''}
+          ${blkOvCnt?`<span class="overdue-badge">⚡ ${blkOvCnt} overdue</span>`:''}
+          ${rbCnt?`<span style="background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:20px;padding:1px 6px;font-size:8px;font-family:DM Mono,monospace">⚠ ${rbCnt} RB${rbCnt>1?'s':''}</span>`:''}
         </div>
       </div>
       <div class="mc-dates">
@@ -850,18 +1041,22 @@ function renderL1(){
         <div class="mc-d"><span>End</span>${fmt(bE)}</div>
         <div class="mc-d"><span>Progress</span>${avg}%</div>
       </div>
-      <div class="bt"><div class="bf" style="width:${avg}%;background:${blk.color}"></div></div>
-      <div class="bp">${avg}% complete · ${el}% time elapsed</div>
+      <div class="bt"><div class="bf" style="width:${avg}%;background:${hasOv?'#ef4444':blk.color}"></div></div>
+      <div class="bp" style="${hasOv?'color:#f87171':''}">${avg}% complete · ${el}% time elapsed${hasOv?` · <b>⚡ ${blkOvCnt} phase${blkOvCnt>1?'s':''} overdue</b>`:''}</div>
       <div class="mp">
         ${blk.phases.map(ph=>{
           const s=getS(pKey(blk.id,ph.name));const sm2=SM[s.status];
           const pRb=phaseRbCount(blk.id,ph.name);
-          return`<div class="mr">
-            <div class="mr-dot" style="background:${sm2.d}"></div>
-            <span class="mr-n">${ph.name}</span>
+          const phEnd=new Date(ph.end);
+          const phOv=phEnd<TODAY&&s.status!=='complete';
+          return`<div class="mr" style="${phOv?'background:rgba(127,29,29,.15);border-radius:3px;padding:2px 3px;margin:1px 0;':''}">
+            <div class="mr-dot" style="background:${phOv?'#ef4444':sm2.d}"></div>
+            <span class="mr-n" style="${phOv?'color:#f87171;':''}">
+              ${phOv?'⚡ ':''}${ph.name}
+            </span>
             ${pRb?`<span style="color:#f87171;font-size:8px;font-family:DM Mono,monospace">⚠${pRb}</span>`:''}
-            <span class="mr-d" style="color:${blk.color}">${fS(new Date(ph.start))}–${fS(new Date(ph.end))}</span>
-            <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 5px" onclick="openSM('${blk.id}','${ph.name}','l1')">${sm2.l}</span>
+            <span class="mr-d" style="color:${phOv?'#f87171':blk.color}">${fS(new Date(ph.start))}–${fS(new Date(ph.end))}</span>
+            <span class="sc ${phOv?'delayed':sm2.c}" style="font-size:8px;padding:1px 5px" onclick="openSM('${blk.id}','${ph.name}','l1')">${phOv?'⚡ Overdue':sm2.l}</span>
           </div>`;
         }).join('')}
         ${blk.milestones.map(m=>`<div class="mr"><div class="mr-dot" style="background:${blk.color}"></div><span class="mr-n" style="font-weight:600">★ ${m.name}</span><span class="mr-d" style="color:${blk.color};font-weight:600">${fS(new Date(m.date))}</span></div>`).join('')}
@@ -915,16 +1110,19 @@ function renderTakt(fBlk){
         const col=TCL[best.trade]||'#555';
         const k=pKey(blk.id,best.name);const s=getS(k);const sm2=SM[s.status];
         const rbN=phaseRbCount(blk.id,best.name);
+        const phEnd=new Date(best.end);const TODAY=new Date('2026-03-03');
+        const isOv=phEnd<TODAY&&s.status!=='complete';
         let bg=col+'20',bd=col+'40';
-        if(s.status==='complete'){bg='rgba(6,95,70,.35)';bd='#10b981';}
+        if(isOv){bg='rgba(127,29,29,.4)';bd='#ef4444';}
+        else if(s.status==='complete'){bg='rgba(6,95,70,.35)';bd='#10b981';}
         else if(s.status==='delayed'){bg='rgba(127,29,29,.35)';bd='#ef4444';}
         else if(s.status==='constrained'){bg='rgba(120,53,15,.35)';bd='#f59e0b';}
         else if(s.status==='in-progress'){bg=col+'30';bd=col+'80';}
-        html+=`<td title="${best.name} · ${blk.name}\n${sm2.l}${rbN?' · ⚠'+rbN+' roadblock(s)':''}">
-          <div class="tcc" style="background:${bg};color:${col};border:1px solid ${bd}" onclick="openSM('${blk.id}','${best.name}','l2')">
-            ${best.trade.substring(0,2).toUpperCase()}
+        html+=`<td title="${best.name} · ${blk.name}\n${isOv?'⚡ OVERDUE — ':''} ${sm2.l}${rbN?' · ⚠'+rbN+' roadblock(s)':''}">
+          <div class="tcc" style="background:${bg};color:${isOv?'#f87171':col};border:1px solid ${bd}${isOv?';animation:pulseRed 2s infinite':''}" onclick="openSM('${blk.id}','${best.name}','l2')">
+            ${isOv?'⚡':best.trade.substring(0,2).toUpperCase()}
             ${rbN?`<div style="position:absolute;top:1px;left:1px;font-size:7px;color:#f87171;line-height:1">⚠</div>`:''}
-            <div class="sd" style="background:${sm2.d}"></div>
+            <div class="sd" style="background:${isOv?'#ef4444':sm2.d}"></div>
           </div></td>`;
       } else html+='<td></td>';
     });
@@ -978,8 +1176,12 @@ function renderL3(fb,fp){
         ${tasks.map(({blk,ph})=>{
           const k=pKey(blk.id,ph.name);const s=getS(k);const sm2=SM[s.status];
           const pRb=phaseRbCount(blk.id,ph.name);
-          return`<div class="chip" style="border-color:${blk.color}">
-            <div class="ch"><div><div class="cn">${ph.name}</div><div class="cb" style="color:${blk.color}">${blk.name}</div></div>
+          const phEnd=new Date(ph.end);const TODAY=new Date('2026-03-03');
+          const isOverdue=phEnd<TODAY&&s.status!=='complete';
+          return`<div class="chip ${isOverdue?'overdue-task':''}" style="border-color:${isOverdue?'#ef4444':blk.color}">
+            <div class="ch"><div>
+              ${isOverdue?`<span class="overdue-badge">⚡ OVERDUE</span> `:''}
+              <div class="cn">${ph.name}</div><div class="cb" style="color:${blk.color}">${blk.name}</div></div>
               <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 4px" onclick="openSM('${blk.id}','${ph.name}','l3')">${sm2.l}</span>
             </div>
             <div class="ca">
@@ -1062,10 +1264,13 @@ function renderL4(fb,fp){
       </div>
       <div class="dt2">
         ${dt.map(t=>{const s=getS(pKey(t.blk.id,t.ph.name));const sm2=SM[s.status];
-          return`<div class="dtask" style="border-color:${t.blk.color}">
+          const phEnd=new Date(t.ph.end);const TODAY=new Date('2026-03-03');
+          const isOverdue=phEnd<TODAY&&s.status!=='complete'&&!t.done;
+          return`<div class="dtask ${isOverdue?'overdue-task':''}" style="border-color:${isOverdue?'#ef4444':t.blk.color}">
             <div class="dr1">
               <div class="ck ${t.done?'done':''}" onclick="togTask('${wk}','${t.tid}')"></div>
               <div style="flex:1">
+                ${isOverdue?`<span class="overdue-badge" style="margin-bottom:2px;display:inline-flex">⚡ OVERDUE</span>`:''}
                 <div class="dtn" style="${t.done?'text-decoration:line-through;color:var(--mu)':''}">${t.ph.name}</div>
                 <div class="dtm" style="color:${t.blk.color}">${t.blk.name}</div>
                 <div class="dtm">${t.ph.trade}</div>
@@ -1108,6 +1313,94 @@ function saveTask(){
 }
 
 // ══════════════════════════════════════════════════════
+//  L5 – ROADBLOCK REGISTER TABLE
+// ══════════════════════════════════════════════════════
+let _l5filter='all';
+function l5Filter(btn){
+  _l5filter=btn.getAttribute('data-cf');
+  document.querySelectorAll('#l5Filters .cpf').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderL5();
+}
+
+function renderL5(){
+  // Stats bar
+  const tot=RB.length;
+  const open=RB.filter(r=>!r.resolved).length;
+  const ov=RB.filter(r=>!r.resolved&&r.due&&daysFromNow(r.due)<0).length;
+  const res=RB.filter(r=>r.resolved).length;
+  document.getElementById('l5Stats').innerHTML=`
+    <div class="l5-stat"><strong>${tot}</strong>Total</div>
+    <div class="l5-stat open"><strong>${open}</strong>Open</div>
+    <div class="l5-stat ov"><strong>${ov}</strong>Overdue</div>
+    <div class="l5-stat res"><strong>${res}</strong>Resolved</div>
+    ${['T','I','M1','M2','E','S1','S2'].map(c=>{const tm=TIMSS[c];const cnt=RB.filter(r=>r.cat===c&&!r.resolved).length;return cnt?`<div class="l5-stat"><strong>${cnt}</strong>${tm.ic} ${c}</div>`:''}).join('')}
+  `;
+  // update badge on tab
+  const tabBdg=document.getElementById('l5tab');
+  if(tabBdg) tabBdg.textContent=`⚠ Roadblocks${ov?` (${ov}⚡)`:''}`;
+
+  // Filter
+  let filtered=RB.filter(r=>{
+    if(_l5filter==='all') return true;
+    if(_l5filter==='open') return !r.resolved;
+    if(_l5filter==='overdue') return !r.resolved&&r.due&&daysFromNow(r.due)<0;
+    if(_l5filter==='resolved') return r.resolved;
+    return r.cat===_l5filter;
+  });
+  // Sort: overdue first, then open, then resolved
+  filtered.sort((a,b)=>{
+    const aOv=!a.resolved&&a.due&&daysFromNow(a.due)<0;
+    const bOv=!b.resolved&&b.due&&daysFromNow(b.due)<0;
+    if(aOv&&!bOv) return -1; if(!aOv&&bOv) return 1;
+    if(!a.resolved&&b.resolved) return -1; if(a.resolved&&!b.resolved) return 1;
+    return new Date(a.createdAt)-new Date(b.createdAt);
+  });
+
+  const impColors={low:'#6b7280',medium:'#f59e0b',high:'#ef4444',critical:'#7c3aed'};
+
+  if(!filtered.length){
+    document.getElementById('l5Table').innerHTML='<div style="padding:24px;text-align:center;font-family:DM Mono,monospace;font-size:11px;color:var(--mu)">No roadblocks match this filter. Click "⚠ Add Roadblock" to log one.</div>';
+    return;
+  }
+
+  document.getElementById('l5Table').innerHTML=`<table class="rb-table">
+    <thead><tr>
+      <th>#</th><th>Category</th><th>Description</th><th>Block</th><th>Phase</th>
+      <th>Due Date</th><th>Owner</th><th>Impact</th><th>Level</th><th>Action Plan</th><th>Status</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+      ${filtered.map((r,i)=>{
+        const tm=TIMSS[r.cat]||{l:r.cat,ic:'⚠'};
+        const isOv=!r.resolved&&r.due&&daysFromNow(r.due)<0;
+        const blk=BLOCKS.find(b=>b.id===r.block);
+        const dc=r.due?dueCls(r.due):'ok';
+        const dfn=daysFromNow(r.due||'');
+        const dLabel=r.due?`${fS(new Date(r.due))} ${isOv?`(${-dfn}d overdue)`:dfn===0?'(today)':dfn<7?`(${dfn}d)`:''}`:'-';
+        return`<tr class="${isOv?'overdue-row':''} ${r.resolved?'resolved-row':''}">
+          <td style="color:var(--mu);font-size:9px">${i+1}</td>
+          <td><span class="tc tc-${r.cat}">${tm.ic} ${r.cat}</span></td>
+          <td style="max-width:200px;font-size:10px;color:var(--tx);line-height:1.4">${r.desc}</td>
+          <td style="font-size:10px">${blk?`<span style="color:${blk.color}">${blk.name}</span>`:'-'}</td>
+          <td style="font-size:10px;color:var(--mu)">${r.phase||'-'}</td>
+          <td class="rbdu ${dc}" style="font-size:10px;white-space:nowrap">${dLabel}</td>
+          <td style="font-size:10px;color:var(--mu)">${r.owner||'-'}</td>
+          <td><span style="display:inline-flex;align-items:center;gap:4px;font-size:9px;font-family:DM Mono,monospace"><span class="imp-dot" style="background:${impColors[r.impact]}"></span>${r.impact}</span></td>
+          <td><span style="font-family:DM Mono,monospace;font-size:9px;background:var(--sf2);border:1px solid var(--bd);border-radius:3px;padding:1px 5px">${r.level.toUpperCase()}</span></td>
+          <td style="max-width:160px;font-size:9px;color:var(--mu);line-height:1.4">${r.action||'-'}</td>
+          <td>${r.resolved?'<span style="color:#34d399;font-family:DM Mono,monospace;font-size:9px">✓ Resolved</span>':'<span style="color:var(--ac4);font-family:DM Mono,monospace;font-size:9px">⏳ Open</span>'}</td>
+          <td style="white-space:nowrap">
+            <button class="rbb" onclick="editRb(${r.id})">✎ Edit</button>
+            <button class="rbb ${r.resolved?'rs':''}" onclick="resolveRb(${r.id});renderL5()">${r.resolved?'↩ Reopen':'✓ Resolve'}</button>
+            <button class="rbb dl" onclick="deleteRb(${r.id});renderL5()">✕</button>
+          </td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ══════════════════════════════════════════════════════
 //  NAV & DRILL
 // ══════════════════════════════════════════════════════
 function drillTakt(blkId){navTo('l2');renderTakt(blkId);}
@@ -1120,29 +1413,278 @@ function chWk(dir){_wkOff+=dir;renderL4();}
 function navTo(id){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.remove('active');if(['l1','l2','l3','l4'][i]===id)b.classList.add('active');});
-  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.remove('active');if(['l1','l2','l3','l4','l5','l6'][i]===id)b.classList.add('active');});
+  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();if(id==='l5')renderL5();if(id==='l6')renderL6();
 }
 function switchTab(id,btn){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();
+  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();if(id==='l5')renderL5();if(id==='l6')renderL6();
 }
 function reRenderCurrent(){
-  const views=['l1','l2','l3','l4'];
+  const views=['l1','l2','l3','l4','l5','l6'];
   const cur=views.find(v=>document.getElementById(v).classList.contains('active'));
-  if(cur==='l1')renderL1();else if(cur==='l2')renderTakt();else if(cur==='l3')renderL3();else if(cur==='l4')renderL4();
+  if(cur==='l1')renderL1();else if(cur==='l2')renderTakt();else if(cur==='l3')renderL3();else if(cur==='l4')renderL4();else if(cur==='l5')renderL5();else if(cur==='l6')renderL6();
 }
 function onFilter(){if(document.getElementById('l2').classList.contains('active'))renderTakt();}
+
+// ══════════════════════════════════════════════════════
+//  L6 – PPC REPORT
+// ══════════════════════════════════════════════════════
+function getReportWeeks(){
+  const from=new Date(document.getElementById('rpFrom').value||'2026-01-05');
+  const to=new Date(document.getElementById('rpTo').value||'2026-06-30');
+  const weeks=[];let d=new Date(from);
+  while(d<=to){weeks.push(new Date(d));d.setDate(d.getDate()+7);}
+  return weeks;
+}
+
+function getWkPpc(wk){
+  // from PPC_H store (set by renderL4), fallback to computing from TDONE
+  if(PPC_H[wk]) return PPC_H[wk];
+  const ws=new Date(wk),we=new Date(wk);we.setDate(we.getDate()+6);
+  let planned=0,done2=0;
+  BLOCKS.forEach(blk=>blk.phases.forEach(ph=>{
+    const ps=new Date(ph.start),pe=new Date(ph.end);
+    if(ws<=pe&&we>=ps){planned++;const tid=`${blk.id}|${ph.name}`;if((TDONE[wk]||{})[tid])done2++;}
+  }));
+  return{planned,done:done2};
+}
+
+function renderL6(){
+  const weeks=getReportWeeks();
+  const wkData=weeks.map(w=>{const k=w.toISOString().slice(0,10);const h=getWkPpc(k);const ppc=h.planned?Math.round(h.done/h.planned*100):null;return{k,w,h,ppc};});
+
+  // — KPI strip —
+  const validWks=wkData.filter(d=>d.ppc!==null);
+  const avgPpc=validWks.length?Math.round(validWks.reduce((a,d)=>a+d.ppc,0)/validWks.length):0;
+  const totPlanned=wkData.reduce((a,d)=>a+d.h.planned,0);
+  const totDone=wkData.reduce((a,d)=>a+d.h.done,0);
+  const totMisses=totPlanned-totDone;
+  const trend=validWks.length>=2?validWks[validWks.length-1].ppc-validWks[0].ppc:0;
+  const missCount=Object.values(MISS_LOG).flat().length;
+  document.getElementById('l6Kpi').innerHTML=`
+    <div class="sk" style="border-color:rgba(0,212,170,.3)"><div class="sv" style="color:${ppcColor(avgPpc)}">${avgPpc}%</div><div class="sl2">Avg Weekly PPC</div></div>
+    <div class="sk"><div class="sv">${totPlanned}</div><div class="sl2">Total Planned</div></div>
+    <div class="sk" style="border-color:rgba(16,185,129,.3)"><div class="sv">${totDone}</div><div class="sl2">Completed</div></div>
+    <div class="sk" style="border-color:rgba(239,68,68,.3)"><div class="sv" style="color:#f87171">${totMisses}</div><div class="sl2">Not Done (Misses)</div></div>
+    <div class="sk" style="border-color:rgba(245,158,11,.3)"><div class="sv" style="color:${trend>=0?'var(--ac)':'#f87171'}">${trend>=0?'+':''}${trend}%</div><div class="sl2">PPC Trend</div></div>
+    <div class="sk"><div class="sv" style="font-size:14px">${missCount}</div><div class="sl2">Miss Logs</div></div>
+  `;
+
+  // — Weekly PPC Trend Bar Chart —
+  const maxBar=160;
+  const chartRows=wkData.map(d=>{
+    const pv=d.ppc!==null?d.ppc:0;const bw=Math.round(pv/100*maxBar);
+    const col=ppcColor(pv);const isGood=pv>=80;
+    return`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;font-family:'DM Mono',monospace">
+      <span style="width:54px;color:var(--mu);flex-shrink:0">${fS(d.w)}</span>
+      <div style="flex:1;height:14px;background:var(--sf2);border-radius:3px;overflow:hidden;position:relative">
+        <div style="height:100%;width:${bw}px;max-width:100%;background:${col};border-radius:3px;transition:width .4s"></div>
+        ${d.h.planned===0?`<span style="position:absolute;left:4px;top:0;line-height:14px;color:var(--mu);font-size:8px">no data</span>`:''}
+      </div>
+      <span style="width:34px;text-align:right;color:${col};font-weight:600">${d.ppc!==null?d.ppc+'%':'-'}</span>
+      <span style="width:44px;color:var(--mu);font-size:8px">${d.h.planned?`${d.h.done}/${d.h.planned}`:''}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('l6WeeklyChart').innerHTML=`
+    <div class="ppct">Weekly PPC Trend
+      <span style="margin-left:auto;font-size:9px;color:var(--mu)">${weeks.length} weeks · Target: 80%</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;font-size:9px;font-family:'DM Mono',monospace">
+      <span style="color:var(--ac)">■ ≥80%</span>&nbsp;
+      <span style="color:var(--ac4)">■ 50–79%</span>&nbsp;
+      <span style="color:#ef4444">■ &lt;50%</span>
+    </div>
+    <div style="overflow-y:auto;max-height:260px">${chartRows||'<p style="color:var(--mu);font-size:11px;padding:8px">No PPC data yet. Visit L4 Weekly Plan and check off tasks to generate data.</p>'}</div>
+    <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd);display:flex;gap:8px;font-size:9px;font-family:DM Mono,monospace;color:var(--mu)">
+      <span>Good (≥80%): <b style="color:var(--ac)">${validWks.filter(d=>d.ppc>=80).length} wks</b></span>
+      <span>Fair (50–79%): <b style="color:var(--ac4)">${validWks.filter(d=>d.ppc>=50&&d.ppc<80).length} wks</b></span>
+      <span>Poor (&lt;50%): <b style="color:#f87171">${validWks.filter(d=>d.ppc<50).length} wks</b></span>
+    </div>
+  `;
+
+  // — Daily PPC Heatmap —
+  const dayLabels=DAYS;
+  const dayTotals=dayLabels.map((_,di)=>{
+    let dp=0,dd=0;
+    wkData.forEach(({k,w})=>{
+      const dd2=new Date(w);dd2.setDate(dd2.getDate()+di);
+      BLOCKS.forEach(blk=>blk.phases.forEach(ph=>{
+        const ws2=new Date(k),we2=new Date(k);we2.setDate(we2.getDate()+6);
+        const ps=new Date(ph.start),pe=new Date(ph.end);
+        if(ws2<=pe&&we2>=ps){
+          const tid=`${blk.id}|${ph.name}`;
+          if(Math.abs(hStr(tid))%6===di){dp++;if((TDONE[k]||{})[tid])dd++;}
+        }
+      }));
+    });
+    return{di,p:dp,d:dd,ppc:dp?Math.round(dd/dp*100):null};
+  });
+  const heatHtml=dayTotals.map(dt=>{
+    const pv=dt.ppc!==null?dt.ppc:0;const col=dt.ppc!==null?ppcColor(pv):'var(--mu)';
+    return`<div style="flex:1;text-align:center">
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);margin-bottom:4px">${DAYS[dt.di]}</div>
+      <div style="width:44px;height:44px;border-radius:6px;background:${dt.ppc!==null?col+'33':'var(--sf2)'};border:2px solid ${dt.ppc!==null?col:'var(--bd)'};margin:0 auto;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:${col}">${dt.ppc!==null?dt.ppc+'%':'-'}</div>
+      <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);margin-top:3px">${dt.p?`${dt.d}/${dt.p}`:''}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('l6DailyHeat').innerHTML=`
+    <div class="ppct">Daily PPC Heatmap <span style="margin-left:auto;font-size:9px;color:var(--mu)">avg across ${weeks.length} weeks</span></div>
+    <div style="display:flex;gap:6px;margin-top:8px">${heatHtml}</div>
+    <div style="margin-top:12px;font-size:9px;font-family:'DM Mono',monospace;color:var(--mu)">Best day: <b style="color:var(--ac)">${dayLabels[dayTotals.reduce((a,d,i,arr)=>(d.ppc||0)>(arr[a].ppc||0)?i:a,0)]}</b> &nbsp;|&nbsp; Most misses: <b style="color:#f87171">${dayLabels[dayTotals.reduce((a,d,i,arr)=>((arr[i].p-arr[i].d)||(0))>((arr[a].p-arr[a].d)||(0))?i:a,0)]}</b></div>
+  `;
+
+  // — Pareto of Miss Causes —
+  const causeMap={};
+  Object.values(MISS_LOG).flat().forEach(m=>{
+    const c=m.cause||'O';if(!causeMap[c])causeMap[c]=0;causeMap[c]++;
+  });
+  // also count from RB resolved reasons as proxy
+  RB.forEach(r=>{const c=r.cat||'O';if(!causeMap[c])causeMap[c]=0;causeMap[c]++;});
+  const sorted=Object.entries(causeMap).sort((a,b)=>b[1]-a[1]);
+  const total=sorted.reduce((a,b)=>a+b[1],0)||1;
+  let cumPct=0;
+  const paretoRows=sorted.map(([c,cnt])=>{
+    cumPct+=cnt;const pct=Math.round(cnt/total*100);const cpct=Math.round(cumPct/total*100);
+    const color=MISS_COLORS[c]||'#6b7280';const tm=MISS_CAUSES[c]||c;
+    return`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:9px;font-family:'DM Mono',monospace">
+      <span class="tc tc-${c}" style="width:26px;text-align:center;flex-shrink:0">${c}</span>
+      <span style="flex:1;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tm}</span>
+      <div style="width:90px;height:10px;background:var(--sf2);border-radius:3px;overflow:hidden;flex-shrink:0">
+        <div style="height:100%;width:${pct}%;background:${color};border-radius:3px"></div>
+      </div>
+      <span style="width:26px;text-align:right;color:${color};font-weight:600">${cnt}</span>
+      <span style="width:34px;color:var(--mu)">${pct}%</span>
+      <span style="width:42px;color:var(--ac4);font-size:8px">cum:${cpct}%</span>
+    </div>`;
+  }).join('');
+  document.getElementById('l6Pareto').innerHTML=`
+    <div class="ppct">Pareto — Miss Causes (TIMMESS) <span style="margin-left:auto;font-size:9px;color:var(--mu)">${total} total entries</span></div>
+    ${paretoRows||`<div style="font-size:11px;color:var(--mu);padding:12px">No miss causes logged yet.<br><br>Click <b style="color:#f87171">+ Log Miss</b> below or add Roadblocks to populate this chart.</div>`}
+    ${sorted.length?`<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd);font-size:9px;font-family:'DM Mono',monospace;color:var(--mu)">Top cause: <b style="color:${MISS_COLORS[sorted[0]?.[0]]||'var(--ac)'}">${MISS_CAUSES[sorted[0]?.[0]]||'-'}</b> (${sorted[0]?.[1]||0} occurrences · ${Math.round((sorted[0]?.[1]||0)/total*100)}%)</div>`:''}
+  `;
+
+  // — Miss Causes by Block —
+  const blkMiss={};
+  BLOCKS.forEach(b=>blkMiss[b.id]={name:b.name,color:b.color,cnt:0});
+  Object.values(MISS_LOG).flat().forEach(m=>{if(m.block&&blkMiss[m.block])blkMiss[m.block].cnt++;});
+  RB.forEach(r=>{if(r.block&&blkMiss[r.block])blkMiss[r.block].cnt++;});
+  const blkArr=Object.values(blkMiss).sort((a,b)=>b.cnt-a.cnt);
+  const maxB=Math.max(...blkArr.map(b=>b.cnt),1);
+  document.getElementById('l6ByBlock').innerHTML=`
+    <div class="ppct">Misses by Block</div>
+    ${blkArr.map(b=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;font-family:'DM Mono',monospace">
+      <span style="width:90px;color:${b.color};flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.name}</span>
+      <div style="flex:1;height:12px;background:var(--sf2);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${b.cnt?Math.round(b.cnt/maxB*100):0}%;background:${b.color};border-radius:3px;transition:width .4s"></div>
+      </div>
+      <span style="width:22px;text-align:right;color:${b.cnt?b.color:'var(--mu)'};">${b.cnt}</span>
+    </div>`).join('')}
+  `;
+
+  // — Miss Log Table —
+  const allMisses=Object.entries(MISS_LOG).flatMap(([k,arr])=>arr.map(m=>({...m,wk:k}))).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  if(!allMisses.length){
+    document.getElementById('l6MissTable').innerHTML='<div style="padding:16px;font-size:11px;color:var(--mu);font-family:DM Mono,monospace;text-align:center">No misses logged yet. Click <b style="color:#f87171">+ Log Miss</b> above to record a planned task that was not completed and its root cause.</div>';
+    return;
+  }
+  document.getElementById('l6MissTable').innerHTML=`<table class="rb-table">
+    <thead><tr>
+      <th>#</th><th>Week</th><th>Day</th><th>Task</th><th>Block</th><th>Trade</th>
+      <th>Cause</th><th>Detail</th><th>Raised By</th><th>Actions</th>
+    </tr></thead>
+    <tbody>${allMisses.map((m,i)=>{
+      const blk=BLOCKS.find(b=>b.id===m.block);const col=MISS_COLORS[m.cause]||'#6b7280';
+      return`<tr>
+        <td style="color:var(--mu);font-size:9px">${allMisses.length-i}</td>
+        <td style="font-family:'DM Mono',monospace;font-size:9px">${fS(new Date(m.wk))}</td>
+        <td style="font-family:'DM Mono',monospace;font-size:9px;color:var(--ac)">${DAYS[m.day]||'-'}</td>
+        <td style="font-size:10px;font-weight:500">${m.task||'-'}</td>
+        <td>${blk?`<span style="color:${blk.color};font-size:9px">${blk.name}</span>`:'-'}</td>
+        <td style="font-size:9px;color:var(--mu)">${m.trade||'-'}</td>
+        <td><span class="tc tc-${m.cause}" style="font-size:8px">${(TIMSS[m.cause]||{ic:'?'}).ic} ${m.cause}</span></td>
+        <td style="font-size:9px;color:var(--mu);max-width:160px">${m.causeDetail||'-'}</td>
+        <td style="font-size:9px;color:var(--mu)">${m.raisedBy||'-'}</td>
+        <td><button class="rbb dl" onclick="deleteMiss('${m.wk}','${m.id}')">✕</button></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+// Miss log modal
+function openMissModal(){
+  const ws=getWk();document.getElementById('msWk').value=ws.toISOString().slice(0,10);
+  document.getElementById('missMo').classList.add('open');
+}
+function closeMiss(){document.getElementById('missMo').classList.remove('open');}
+function saveMiss(){
+  const wk=document.getElementById('msWk').value;
+  if(!wk){alert('Please select a week');return;}
+  if(!MISS_LOG[wk])MISS_LOG[wk]=[];
+  MISS_LOG[wk].push({
+    id:`m${Date.now()}`,
+    task:document.getElementById('msTask').value||'Unnamed task',
+    block:document.getElementById('msBlock').value,
+    trade:document.getElementById('msTrade').value,
+    day:parseInt(document.getElementById('msDay').value)||0,
+    cause:document.getElementById('msCause').value,
+    causeDetail:document.getElementById('msDetail').value,
+    raisedBy:document.getElementById('msBy').value,
+    createdAt:new Date().toISOString(),
+  });
+  closeMiss();
+  ['msTask','msDetail','msBy'].forEach(id=>document.getElementById(id).value='');
+  if(document.getElementById('l6').classList.contains('active'))renderL6();
+  showToast('Miss logged ✓');
+}
+function deleteMiss(wk,id){
+  if(!MISS_LOG[wk])return;
+  MISS_LOG[wk]=MISS_LOG[wk].filter(m=>m.id!==id);
+  if(document.getElementById('l6').classList.contains('active'))renderL6();
+}
+
+// Report export
+function exportReportXLSX(){
+  const wb=XLSX.utils.book_new();
+  // Weekly PPC sheet
+  const wkSheet=[['Week Start','Planned','Done','Not Done (Misses)','PPC%','Rating']];
+  getReportWeeks().forEach(w=>{
+    const k=w.toISOString().slice(0,10);const h=getWkPpc(k);
+    const ppc=h.planned?Math.round(h.done/h.planned*100):0;
+    wkSheet.push([k,h.planned,h.done,h.planned-h.done,ppc,ppc>=80?'Good':ppc>=50?'Needs Attention':'Poor']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(wkSheet),'Weekly_PPC');
+  // Miss log sheet
+  const mlSheet=[['#','Week','Day','Task','Block','Trade','Cause Code','Cause Category','Detail','Raised By','Logged At']];
+  Object.entries(MISS_LOG).flatMap(([k,arr])=>arr.map(m=>({...m,wk:k}))).forEach((m,i)=>{
+    const blk=BLOCKS.find(b=>b.id===m.block);
+    mlSheet.push([i+1,m.wk,DAYS[m.day]||'-',m.task,blk?.name||m.block||'',m.trade,m.cause,MISS_CAUSES[m.cause]||m.cause,m.causeDetail,m.raisedBy,m.createdAt?.slice(0,10)||'']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(mlSheet),'Miss_Log');
+  // Pareto sheet
+  const causeMap={};
+  Object.values(MISS_LOG).flat().forEach(m=>{const c=m.cause||'O';if(!causeMap[c])causeMap[c]=0;causeMap[c]++;});
+  RB.forEach(r=>{const c=r.cat||'O';if(!causeMap[c])causeMap[c]=0;causeMap[c]++;});
+  const total=Object.values(causeMap).reduce((a,b)=>a+b,0)||1;
+  let cumPct=0;
+  const paretoSheet=[['Rank','Cause Code','Category','Count','%','Cumulative %']];
+  Object.entries(causeMap).sort((a,b)=>b[1]-a[1]).forEach(([c,cnt],i)=>{
+    cumPct+=cnt;paretoSheet.push([i+1,c,MISS_CAUSES[c]||c,cnt,Math.round(cnt/total*100),Math.round(cumPct/total*100)]);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(paretoSheet),'Pareto_MissCauses');
+  XLSX.writeFile(wb,'SKWPBD_PPC_Report.xlsx');
+  showToast('PPC Report exported: Weekly PPC + Miss Log + Pareto ✓');
+}
 
 // ══════════════════════════════════════════════════════
 //  IMPORT / EXPORT
 // ══════════════════════════════════════════════════════
 function openImport(){document.getElementById('impMo').classList.add('open');}
 function closeImp(){document.getElementById('impMo').classList.remove('open');}
-function closeAllModals(){['smMo','rbMo','atMo','impMo'].forEach(id=>document.getElementById(id).classList.remove('open'));}
+function closeAllModals(){['smMo','rbMo','atMo','impMo','missMo'].forEach(id=>document.getElementById(id).classList.remove('open'));}
 function handleDrop(ev){ev.preventDefault();document.getElementById('dz').classList.remove('over');const f=ev.dataTransfer.files[0];if(f)handleFile(f);}
 function handleFile(f){if(!f)return;const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const data=XLSX.utils.sheet_to_json(ws,{raw:false});showToast(`Imported ${data.length} rows ✓`);}catch(err){alert('Error: '+err.message);}};r.readAsBinaryString(f);closeImp();}
 
@@ -1172,16 +1714,25 @@ function exportXLSX(){
   const l4=[['Day','Date','Task','Block','Trade','Done','Status','%','Remarks']];
   BLOCKS.forEach(blk=>blk.phases.forEach(ph=>{const ps=new Date(ph.start),pe=new Date(ph.end);const wend=new Date(ws3);wend.setDate(ws3.getDate()+6);if(ws3<=pe&&wend>=ps){const tid=`${blk.id}|${ph.name}`;const done=(TDONE[wk3]||{})[tid]||false;const di=Math.abs(hStr(tid))%6;const dd=new Date(ws3);dd.setDate(ws3.getDate()+di);const s=getS(pKey(blk.id,ph.name));l4.push([DAYS[di],fmt(dd),ph.name,blk.name,ph.trade,done?'✓':'',s.status,s.pct,s.remarks]);}}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(l4),'L4_WeeklyPlan');
-  // Roadblocks
-  const rbSheet=[['ID','Category','Cat Label','Description','Block','Phase','Due Date','Owner','Impact','Action Plan','Level','Resolved','Days Overdue','Created']];
-  RB.forEach(r=>{const tm=TIMSS[r.cat]||{l:r.cat};const blk=BLOCKS.find(b=>b.id===r.block);const ov=r.due&&!r.resolved?Math.max(0,-daysFromNow(r.due)):0;rbSheet.push([r.id,r.cat,tm.l,r.desc,blk?.name||r.block||'',r.phase,r.due,r.owner,r.impact,r.action,r.level.toUpperCase(),r.resolved?'Yes':'No',ov,r.createdAt]);});
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rbSheet),'Roadblocks_TIMSS');
+  // Roadblocks — enhanced with overdue flag
+  const rbSheet=[['#','Category','Cat Label','Description','Block','Phase','Due Date','Owner','Impact','Action Plan','Level','Status','Days Overdue / Remaining','Created']];
+  RB.forEach((r,i)=>{
+    const tm=TIMSS[r.cat]||{l:r.cat};
+    const blk=BLOCKS.find(b=>b.id===r.block);
+    const dfn=r.due?daysFromNow(r.due):null;
+    const ovLabel=r.resolved?'Resolved':dfn===null?'No due date':dfn<0?`${-dfn} days overdue`:dfn===0?'Due today':`${dfn} days remaining`;
+    rbSheet.push([i+1,r.cat,tm.l,r.desc,blk?.name||r.block||'',r.phase||'',r.due||'',r.owner||'',r.impact,r.action||'',r.level.toUpperCase(),r.resolved?'Resolved':'Open',ovLabel,r.createdAt?.slice(0,10)||'']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rbSheet),'L5_Roadblocks_TIMMESS');
   // PPC History
-  const ppcSheet=[['Week','Planned','Done','PPC%']];
-  Object.entries(PPC_H).sort().forEach(([k,v])=>{ppcSheet.push([k,v.planned,v.done,v.planned?Math.round(v.done/v.planned*100):0]);});
+  const ppcSheet=[['Week Start','Planned','Done','PPC%','Result']];
+  Object.entries(PPC_H).sort().forEach(([k,v])=>{
+    const p=v.planned?Math.round(v.done/v.planned*100):0;
+    ppcSheet.push([k,v.planned,v.done,p,p>=80?'Good':p>=50?'Needs Attention':'Poor']);
+  });
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ppcSheet),'PPC_History');
   XLSX.writeFile(wb,'SKWPBD_TaktPlan.xlsx');
-  showToast('Exported 6 sheets: L1–L4 + Roadblocks (TIMSS) + PPC History ✓');
+  showToast(`Exported 7 sheets: L1–L5 (${RB.length} roadblocks) + PPC History ✓`);
 }
 
 // INIT
