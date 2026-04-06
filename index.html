@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKWPBD — Takt Planning & LPS Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+:root{--bg:#0a0c10;--sf:#12151c;--sf2:#1a1f2b;--bd:#252b38;--ac:#00d4aa;--ac2:#ff6b35;--ac3:#7c3aed;--ac4:#f59e0b;--tx:#e8eaf0;--mu:#6b7280;--b1:#00d4aa;--b2:#3b82f6;--b3:#f59e0b;--b4:#ec4899;--b5:#8b5cf6;--b6:#ef4444;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+header{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 16px;display:flex;align-items:center;gap:12px;height:48px;flex-shrink:0;z-index:200;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--ac);white-space:nowrap;}
+.logo span{color:var(--mu);font-weight:400;}
+.nav-tabs{display:flex;gap:2px;margin-left:auto;}
+.tab-btn{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:4px;border:none;cursor:pointer;background:transparent;color:var(--mu);transition:all .2s;text-transform:uppercase;white-space:nowrap;}
+.tab-btn:hover{background:var(--sf2);color:var(--tx);}
+.tab-btn.active{background:var(--ac);color:#000;}
+.hdr-acts{display:flex;gap:4px;}
+.btn{font-size:10px;font-family:'DM Mono',monospace;padding:4px 10px;border-radius:4px;border:1px solid var(--bd);cursor:pointer;background:var(--sf2);color:var(--tx);transition:all .2s;display:flex;align-items:center;gap:3px;white-space:nowrap;}
+.btn:hover{border-color:var(--ac);color:var(--ac);}
+.btn.pri{background:var(--ac);color:#000;border-color:var(--ac);}
+.btn.pri:hover{background:#00efc0;}
+.btn.danger{border-color:rgba(239,68,68,.4);color:#f87171;}
+.btn.danger:hover{background:rgba(239,68,68,.1);}
+.app-body{display:flex;flex:1;overflow:hidden;}
+.sidebar{width:185px;background:var(--sf);border-right:1px solid var(--bd);padding:12px 8px;overflow-y:auto;flex-shrink:0;}
+.sl{font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;padding:0 3px;}
+.ss{margin-bottom:14px;}
+.fi{display:flex;align-items:center;gap:5px;padding:3px 5px;border-radius:4px;cursor:pointer;font-size:11px;}
+.fi:hover{background:var(--sf2);}
+.fd{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.fi input[type=checkbox]{accent-color:var(--ac);cursor:pointer;}
+.main{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.mc-wrap{flex:1;overflow:auto;padding:14px;}
+.view{display:none;}.view.active{display:block;}
+/* Status chips */
+.sc{display:inline-flex;align-items:center;gap:2px;padding:2px 6px;border-radius:20px;font-size:9px;font-family:'DM Mono',monospace;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .15s;user-select:none;white-space:nowrap;}
+.sc:hover{filter:brightness(1.3);}
+.sc.not-started{background:rgba(55,65,81,.4);border-color:#4b5563;color:#9ca3af;}
+.sc.in-progress{background:rgba(30,64,175,.3);border-color:#3b82f6;color:#60a5fa;}
+.sc.complete{background:rgba(6,95,70,.4);border-color:#10b981;color:#34d399;}
+.sc.delayed{background:rgba(127,29,29,.4);border-color:#ef4444;color:#f87171;}
+.sc.constrained{background:rgba(120,53,15,.4);border-color:#f59e0b;color:#fbbf24;}
+/* TIMSS chips */
+.tc{display:inline-flex;align-items:center;gap:2px;padding:2px 6px;border-radius:3px;font-size:9px;font-family:'DM Mono',monospace;font-weight:700;border:1px solid;white-space:nowrap;}
+.tc-T{background:rgba(139,92,246,.2);border-color:#8b5cf6;color:#a78bfa;}
+.tc-I{background:rgba(59,130,246,.2);border-color:#3b82f6;color:#60a5fa;}
+.tc-M1{background:rgba(245,158,11,.2);border-color:#f59e0b;color:#fbbf24;}
+.tc-M2{background:rgba(236,72,153,.2);border-color:#ec4899;color:#f472b6;}
+.tc-E{background:rgba(251,146,60,.2);border-color:#f97316;color:#fb923c;}
+.tc-S1{background:rgba(239,68,68,.2);border-color:#ef4444;color:#f87171;}
+.tc-S2{background:rgba(16,185,129,.2);border-color:#10b981;color:#34d399;}
+/* L1 */
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px;margin-top:12px;}
+.mc{background:var(--sf);border:1px solid var(--bd);border-radius:9px;padding:13px;position:relative;overflow:hidden;}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.mc.blk1::before{background:var(--b1);}.mc.blk2::before{background:var(--b2);}
+.mc.blk3::before{background:var(--b3);}.mc.blk4::before{background:var(--b4);}
+.mc.blk5::before{background:var(--b5);}.mc.blk6::before{background:var(--b6);}
+.mc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:8px;}
+.mc-ph{font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);text-transform:uppercase;letter-spacing:1px;}
+.mc-t{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;margin-top:2px;}
+.mc-dates{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.mc-d{font-size:10px;}.mc-d span{color:var(--mu);font-size:8px;display:block;}
+.bt{height:4px;background:var(--sf2);border-radius:2px;overflow:hidden;}
+.bf{height:100%;border-radius:2px;transition:width .6s;}
+.bp{font-family:'DM Mono',monospace;font-size:9px;color:var(--ac);margin-top:2px;text-align:right;}
+.mp{margin-top:8px;border-top:1px solid var(--bd);padding-top:7px;}
+.mr{display:flex;align-items:center;gap:5px;font-size:10px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.mr-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.mr-n{flex:1;color:var(--mu);}
+.mr-d{font-family:'DM Mono',monospace;font-size:8px;margin-right:4px;}
+.mc-ft{margin-top:8px;display:flex;align-items:center;justify-content:space-between;}
+.db{font-size:8px;font-family:'DM Mono',monospace;padding:2px 8px;border-radius:3px;border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer;transition:all .2s;}
+.db:hover{border-color:var(--ac);color:var(--ac);}
+/* L2 takt */
+.tc2{display:flex;gap:8px;align-items:center;margin-bottom:11px;flex-wrap:wrap;}
+.tks{background:var(--sf2);border:1px solid var(--bd);color:var(--tx);border-radius:4px;padding:4px 8px;font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;}
+.tleg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto;}
+.li{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--mu);}
+.ls{width:10px;height:10px;border-radius:2px;}
+.tct{overflow:auto;border:1px solid var(--bd);border-radius:8px;max-height:calc(100vh - 260px);}
+.tt{border-collapse:collapse;min-width:100%;font-family:'DM Mono',monospace;font-size:9px;}
+.tt th{background:var(--sf);padding:5px 6px;text-align:center;border:1px solid var(--bd);white-space:nowrap;color:var(--mu);font-weight:500;position:sticky;top:0;z-index:10;}
+.tt th.sh{position:sticky;left:0;z-index:20;background:var(--sf);text-align:left;min-width:140px;font-size:8px;text-transform:uppercase;}
+.tt td{border:1px solid var(--bd);padding:0;min-width:22px;height:22px;text-align:center;vertical-align:middle;position:relative;}
+.tt td.sc2{position:sticky;left:0;z-index:5;background:var(--sf);padding:2px 6px;text-align:left;white-space:nowrap;border-right:2px solid var(--bd);min-width:140px;}
+.sc2 .fl{font-weight:500;color:var(--tx);font-size:9px;}
+.sc2 .bk{color:var(--mu);font-size:8px;}
+.tcc{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:600;cursor:pointer;transition:filter .2s;position:relative;}
+.tcc:hover{filter:brightness(1.4);}
+.tcc .sd{position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;}
+.ml{background:var(--sf2)!important;color:var(--ac4)!important;font-size:8px!important;border-bottom:2px solid var(--ac4)!important;}
+/* L3 */
+.lg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px;}
+.wc{background:var(--sf);border:1px solid var(--bd);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;}
+.wh2{background:var(--sf2);padding:7px 9px;border-bottom:1px solid var(--bd);}
+.wn{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--ac);}
+.wd{font-size:9px;color:var(--mu);font-family:'DM Mono',monospace;}
+.wp{font-size:9px;margin-top:2px;font-family:'DM Mono',monospace;}
+.wt{padding:5px;flex:1;overflow-y:auto;max-height:calc(100vh - 320px);}
+.chip{padding:5px 6px;border-radius:4px;margin-bottom:4px;font-size:10px;border-left:3px solid;background:var(--sf2);}
+.ch{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;}
+.cn{font-weight:500;color:var(--tx);font-size:10px;margin-bottom:1px;}
+.cb{font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);}
+.ca{display:flex;align-items:center;gap:3px;margin-top:4px;flex-wrap:wrap;}
+.dl{font-size:8px;font-family:'DM Mono',monospace;color:var(--ac);cursor:pointer;text-decoration:underline;background:none;border:none;padding:0;}
+.dl:hover{color:#00efc0;}
+.ab{width:100%;padding:3px;border:1px dashed var(--bd);border-radius:4px;background:transparent;color:var(--mu);font-size:9px;cursor:pointer;margin-top:4px;transition:all .2s;font-family:'DM Mono',monospace;}
+.ab:hover{border-color:var(--ac);color:var(--ac);}
+/* L4 */
+.wh3{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;}
+.wn2{display:flex;align-items:center;gap:4px;}
+.wn2 button{background:var(--sf2);border:1px solid var(--bd);color:var(--tx);border-radius:4px;padding:2px 7px;cursor:pointer;font-size:13px;}
+.wn2 span{font-family:'DM Mono',monospace;font-size:11px;color:var(--ac);min-width:100px;text-align:center;}
+.pb{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:8px;}
+.pv{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;}
+.dg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+.dc{background:var(--sf);border:1px solid var(--bd);border-radius:7px;overflow:hidden;}
+.dh{padding:5px 8px;background:var(--sf2);border-bottom:1px solid var(--bd);}
+.dn{font-weight:600;color:var(--ac);font-size:11px;}
+.dd{color:var(--mu);font-size:9px;font-family:'DM Mono',monospace;}
+.dt2{padding:5px;min-height:60px;max-height:calc(100vh - 320px);overflow-y:auto;}
+.dtask{padding:5px 6px;border-radius:4px;margin-bottom:4px;background:var(--sf2);border-left:3px solid;}
+.dr1{display:flex;align-items:flex-start;gap:4px;}
+.ck{width:12px;height:12px;border-radius:2px;border:2px solid var(--bd);cursor:pointer;flex-shrink:0;margin-top:1px;transition:all .2s;background:transparent;}
+.ck.done{background:var(--ac);border-color:var(--ac);}
+.dtn{font-size:10px;font-weight:500;margin-bottom:1px;}
+.dtm{font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);}
+.da{display:flex;align-items:center;gap:3px;margin-top:3px;flex-wrap:wrap;}
+/* PPC Dashboard */
+.ppcd{background:var(--sf);border:1px solid var(--bd);border-radius:9px;padding:12px;margin-bottom:12px;}
+.ppct{font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin-bottom:9px;display:flex;align-items:center;gap:8px;}
+.pr{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;}
+.pb2{text-align:center;min-width:70px;}
+.pb2v{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;line-height:1;}
+.pb2l{font-size:9px;color:var(--mu);margin-top:2px;}
+.pbars{flex:1;min-width:180px;}
+.pbr{display:flex;align-items:center;gap:5px;margin-bottom:4px;}
+.pbl{width:68px;font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);flex-shrink:0;}
+.pbt{flex:1;height:6px;background:var(--sf2);border-radius:3px;overflow:hidden;}
+.pbf{height:100%;border-radius:3px;transition:width .5s;}
+.pbv{width:28px;text-align:right;font-family:'DM Mono',monospace;font-size:8px;color:var(--tx);}
+.psp{min-width:140px;}
+.pspl{font-family:'DM Mono',monospace;font-size:8px;color:var(--mu);margin-bottom:4px;}
+.spk{display:flex;align-items:flex-end;gap:2px;height:38px;border-bottom:1px solid var(--bd);}
+.spkc{flex:1;border-radius:2px 2px 0 0;min-width:8px;position:relative;cursor:pointer;}
+.spkc:hover::after{content:attr(data-tip);position:absolute;bottom:105%;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--bd);border-radius:4px;padding:2px 6px;font-size:9px;white-space:nowrap;font-family:'DM Mono',monospace;pointer-events:none;z-index:20;}
+/* Roadblock cards */
+.rbc{background:var(--sf2);border:1px solid var(--bd);border-radius:6px;padding:8px 10px;margin-bottom:6px;}
+.rbc.ov{border-left:3px solid #ef4444;}
+.rbc.rs{opacity:.45;border-left:3px solid #10b981;}
+.rbd{font-size:11px;font-weight:500;color:var(--tx);line-height:1.4;margin-bottom:4px;}
+.rbm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;}
+.rbdu{font-family:'DM Mono',monospace;font-size:9px;}
+.rbdu.ok{color:var(--mu);}.rbdu.soon{color:var(--ac4);}.rbdu.ov{color:#ef4444;font-weight:700;}
+.rbow{font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);}
+.rblv{font-family:'DM Mono',monospace;font-size:8px;background:var(--sf);border:1px solid var(--bd);border-radius:3px;padding:1px 4px;color:var(--mu);}
+.rba{display:flex;gap:3px;margin-top:5px;}
+.rbb{font-size:9px;font-family:'DM Mono',monospace;padding:2px 7px;border-radius:3px;border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer;transition:all .15s;}
+.rbb:hover{border-color:var(--ac);color:var(--ac);}
+.rbb.rs{border-color:rgba(16,185,129,.5);color:#34d399;}
+.rbb.dl:hover{color:#ef4444;border-color:#ef4444;}
+/* Constraint panel */
+.cpw{border-top:1px solid var(--bd);background:var(--sf);flex-shrink:0;}
+.cptog{width:100%;background:none;border:none;border-bottom:1px solid transparent;padding:7px 14px;text-align:left;color:var(--mu);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:color .2s;}
+.cptog:hover{color:var(--tx);}
+.cpbdg{background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:20px;padding:1px 6px;font-size:9px;}
+.cpbody{padding:10px 14px;display:none;max-height:220px;overflow-y:auto;}
+.cpbody.open{display:block;}
+.cpfr{display:flex;gap:5px;margin-bottom:9px;flex-wrap:wrap;}
+.cpf{font-size:9px;font-family:'DM Mono',monospace;padding:2px 8px;border-radius:3px;border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer;transition:all .2s;}
+.cpf.active{border-color:rgba(239,68,68,.5);color:#f87171;background:rgba(239,68,68,.1);}
+.cpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px;}
+/* Modals */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1000;align-items:center;justify-content:center;}
+.mo.open{display:flex;}
+.md{background:var(--sf);border:1px solid var(--bd);border-radius:11px;padding:18px;max-width:480px;width:92%;box-shadow:0 40px 80px rgba(0,0,0,.6);max-height:88vh;overflow-y:auto;}
+.md h3{font-family:'Syne',sans-serif;font-size:15px;margin-bottom:12px;}
+.mf{margin-bottom:10px;}
+.mf label{font-size:10px;color:var(--mu);display:block;margin-bottom:3px;font-family:'DM Mono',monospace;}
+.mf input,.mf select,.mf textarea{width:100%;background:var(--sf2);border:1px solid var(--bd);color:var(--tx);border-radius:4px;padding:5px 8px;font-size:11px;font-family:'DM Mono',monospace;}
+.mf textarea{resize:vertical;min-height:50px;}
+.mf input:focus,.mf select:focus,.mf textarea:focus{outline:none;border-color:var(--ac);}
+.ma{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;}
+.drop-zone{border:2px dashed var(--bd);border-radius:7px;padding:22px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:10px;}
+.drop-zone:hover,.drop-zone.over{border-color:var(--ac);background:rgba(0,212,170,.05);}
+#fileInput{display:none;}
+.ph{margin-bottom:12px;}
+.pt{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;margin-bottom:2px;}
+.ps{font-size:11px;color:var(--mu);}
+.pill{display:inline-flex;align-items:center;background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.3);color:var(--ac);border-radius:20px;padding:1px 7px;font-size:9px;font-family:'DM Mono',monospace;margin-left:6px;}
+.sb{display:flex;gap:9px;margin-bottom:12px;flex-wrap:wrap;}
+.sk{background:var(--sf);border:1px solid var(--bd);border-radius:7px;padding:8px 12px;min-width:95px;}
+.sv{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:var(--ac);}
+.sl2{font-size:9px;color:var(--mu);margin-top:1px;}
+.bc{display:flex;align-items:center;gap:4px;margin-bottom:9px;font-family:'DM Mono',monospace;font-size:10px;color:var(--mu);flex-wrap:wrap;}
+.bcl{color:var(--ac);cursor:pointer;text-decoration:underline;}
+.bcl:hover{color:#00efc0;}
+.bcs{color:var(--bd);}
+.toast{position:fixed;bottom:16px;right:16px;background:var(--sf);border:1px solid var(--ac);border-radius:6px;padding:7px 13px;font-size:11px;font-family:'DM Mono',monospace;color:var(--ac);z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;}
+.toast.show{opacity:1;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:2px;}
+/* summary bar scrollable */
+.sb{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TAKT<span>plan</span></div>
+  <div style="font-size:10px;color:var(--mu);font-family:'DM Mono',monospace;white-space:nowrap">SKWPBD · Rev 03-Mar-26</div>
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('l1',this)">L1 · Milestones</button>
+    <button class="tab-btn" onclick="switchTab('l2',this)">L2 · Takt Matrix</button>
+    <button class="tab-btn" onclick="switchTab('l3',this)">L3 · 6-Wk Lookahead</button>
+    <button class="tab-btn" onclick="switchTab('l4',this)">L4 · Weekly Plan</button>
+  </nav>
+  <div class="hdr-acts">
+    <button class="btn" onclick="openImport()">⬆ Import</button>
+    <button class="btn pri" onclick="exportXLSX()">⬇ Export XLSX</button>
+  </div>
+</header>
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="ss"><div class="sl">Blocks</div>
+      <label class="fi"><input type="checkbox" checked data-blk="blk6" onchange="onFilter()"><span class="fd" style="background:var(--b6)"></span>OCD Blk 6</label>
+      <label class="fi"><input type="checkbox" checked data-blk="blk5" onchange="onFilter()"><span class="fd" style="background:var(--b5)"></span>PBD Blk 5</label>
+      <label class="fi"><input type="checkbox" checked data-blk="blk4" onchange="onFilter()"><span class="fd" style="background:var(--b4)"></span>PBD Blk 4</label>
+      <label class="fi"><input type="checkbox" checked data-blk="blk3" onchange="onFilter()"><span class="fd" style="background:var(--b3)"></span>PBD Blk 3</label>
+      <label class="fi"><input type="checkbox" checked data-blk="blk2" onchange="onFilter()"><span class="fd" style="background:var(--b2)"></span>PBD Blk 2</label>
+      <label class="fi"><input type="checkbox" checked data-blk="blk1" onchange="onFilter()"><span class="fd" style="background:var(--b1)"></span>PBD Blk 1</label>
+    </div>
+    <div class="ss"><div class="sl">Trade</div>
+      <label class="fi"><input type="checkbox" checked data-trade="RC" onchange="onFilter()"><span class="fd" style="background:#4b5563"></span>RC Struct</label>
+      <label class="fi"><input type="checkbox" checked data-trade="Arch" onchange="onFilter()"><span class="fd" style="background:#7c3aed"></span>Arch</label>
+      <label class="fi"><input type="checkbox" checked data-trade="ME" onchange="onFilter()"><span class="fd" style="background:#3b82f6"></span>M&amp;E</label>
+      <label class="fi"><input type="checkbox" checked data-trade="Plumbing" onchange="onFilter()"><span class="fd" style="background:#06b6d4"></span>Plumbing</label>
+      <label class="fi"><input type="checkbox" checked data-trade="Fire" onchange="onFilter()"><span class="fd" style="background:#ef4444"></span>Fire Prot</label>
+      <label class="fi"><input type="checkbox" checked data-trade="TC" onchange="onFilter()"><span class="fd" style="background:#f59e0b"></span>T&amp;C</label>
+    </div>
+    <div class="ss"><div class="sl">Status</div>
+      <div style="font-size:9px;line-height:2.2;padding:0 3px;font-family:'DM Mono',monospace;">
+        <div><span style="color:#9ca3af">◆</span> Not Started</div>
+        <div><span style="color:#60a5fa">◆</span> In Progress</div>
+        <div><span style="color:#34d399">◆</span> Complete</div>
+        <div><span style="color:#f87171">◆</span> Delayed</div>
+        <div><span style="color:#fbbf24">◆</span> Constrained</div>
+      </div>
+    </div>
+    <div class="ss"><div class="sl">TIMMESS Categories</div>
+      <div style="font-size:9px;line-height:2.1;padding:0 3px;font-family:'DM Mono',monospace;">
+        <div><span style="color:#a78bfa">T</span> · Tools</div>
+        <div><span style="color:#60a5fa">I</span> · Information/Drawings</div>
+        <div><span style="color:#fbbf24">M</span> · Manpower</div>
+        <div><span style="color:#f472b6">M</span> · Materials</div>
+        <div><span style="color:#fb923c">E</span> · Equipment</div>
+        <div><span style="color:#f87171">S</span> · Safety</div>
+        <div><span style="color:#34d399">S</span> · Space/Access</div>
+      </div>
+    </div>
+    <div class="ss"><div class="sl">Project</div>
+      <div style="font-size:9px;color:var(--mu);line-height:2.1;padding:0 3px;font-family:'DM Mono',monospace;">
+        <div>Start: <span style="color:var(--tx)">19 Dec 25</span></div>
+        <div>TOP: <span style="color:var(--ac)">18 Dec 27</span></div>
+        <div>Takt: <span style="color:var(--tx)">1 Floor/Wk</span></div>
+      </div>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="mc-wrap">
+      <!-- L1 -->
+      <div id="l1" class="view active">
+        <div class="ph"><div class="pt">L1 · Master Milestone Plan <span class="pill">Phase Gate</span></div>
+          <div class="ps">Click status chips to update · Click "L2→" to drill into Takt Matrix · Add roadblocks per phase</div></div>
+        <div class="sb" id="l1Sum"></div>
+        <div id="l1Ppc"></div>
+        <div class="mg" id="mg"></div>
+      </div>
+      <!-- L2 -->
+      <div id="l2" class="view">
+        <div class="ph"><div class="pt">L2 · Takt Space-Time Matrix <span class="pill">Space × Time</span></div>
+          <div class="ps">Sub-str → Floor 01 → Floor 12 · Click cell to update status · Roadblocks shown as ⚠ overlay</div></div>
+        <div id="l2bc" class="bc" style="display:none"></div>
+        <div class="tc2">
+          <select class="tks" id="taktBlockSel" onchange="renderTakt()">
+            <option value="all">All Blocks</option><option value="blk6">OCD Block 6</option>
+            <option value="blk5">PBD Block 5</option><option value="blk4">PBD Block 4</option>
+            <option value="blk3">PBD Block 3</option><option value="blk2">PBD Block 2</option>
+            <option value="blk1">PBD Block 1</option>
+          </select>
+          <select class="tks" id="taktTradeSel" onchange="renderTakt()">
+            <option value="all">All Trades</option><option value="RC">RC Structure</option>
+            <option value="Arch">Architectural</option><option value="ME">M&E</option>
+            <option value="Plumbing">Plumbing</option><option value="Fire">Fire Protection</option>
+            <option value="ACMV">ACMV</option><option value="BMS">BMS</option>
+          </select>
+          <button class="btn danger" onclick="openRbModal('l2')">⚠ Add Roadblock</button>
+          <div class="tleg" id="tleg"></div>
+        </div>
+        <div class="tct"><table class="tt" id="tt"></table></div>
+      </div>
+      <!-- L3 -->
+      <div id="l3" class="view">
+        <div class="ph"><div class="pt">L3 · 6-Week Rolling Lookahead <span class="pill">Constraint Log</span></div>
+          <div class="ps">Update task status · Roadblocks per week · Drill to L4 Weekly · PPC tracked per week</div></div>
+        <div id="l3bc" class="bc" style="display:none"></div>
+        <div class="tc2">
+          <label style="font-size:10px;color:var(--mu);font-family:'DM Mono',monospace">Start:</label>
+          <input type="date" id="laStart" class="tks" style="width:140px" value="2026-10-05" onchange="renderL3()">
+          <button class="btn" onclick="_l3b=null;renderL3()">All Blocks</button>
+          <button class="btn danger" onclick="openRbModal('l3')">⚠ Add Roadblock</button>
+          <span id="l3ppc" style="font-family:'DM Mono',monospace;font-size:11px;margin-left:auto;"></span>
+        </div>
+        <div id="l3Ppc"></div>
+        <div class="lg" id="lg"></div>
+      </div>
+      <!-- L4 -->
+      <div id="l4" class="view">
+        <div class="ph"><div class="pt">L4 · Weekly Work Plan <span class="pill">Daily PPC</span></div>
+          <div class="ps">Check tasks done · Daily + Weekly PPC · Add roadblocks per day · Navigate back up to Takt</div></div>
+        <div id="l4bc" class="bc" style="display:none"></div>
+        <div class="wh3">
+          <div class="wn2">
+            <button onclick="chWk(-1)">‹</button>
+            <span id="wkLbl">W01</span>
+            <button onclick="chWk(1)">›</button>
+          </div>
+          <div class="pb">
+            <div><div class="pv" id="ppcV">--%</div><div style="font-size:9px;color:var(--mu)">Weekly PPC</div></div>
+            <div style="font-size:9px;color:var(--mu);line-height:2.1;font-family:'DM Mono',monospace">
+              <div>Planned: <span id="ppcP" style="color:var(--tx)">0</span></div>
+              <div>Done: <span id="ppcD" style="color:var(--ac)">0</span></div>
+            </div>
+          </div>
+          <button class="btn" onclick="openAddTask()">+ Add Task</button>
+          <button class="btn danger" onclick="openRbModal('l4')">⚠ Add Roadblock</button>
+          <button class="btn" onclick="goTakt()">L2↗</button>
+          <button class="btn" onclick="goLA()">L3↗</button>
+        </div>
+        <div id="l4Ppc"></div>
+        <div class="dg" id="dg"></div>
+      </div>
+    </div><!-- /mc-wrap -->
+
+    <!-- CONSTRAINT PANEL -->
+    <div class="cpw">
+      <button class="cptog" onclick="toggleCp()">
+        <span>⚠ Roadblocks &amp; Constraint Register <span style="font-size:9px;color:var(--mu)">(TIMMESS)</span></span>
+        <span class="cpbdg" id="cpBdg">0 open</span>
+        <span id="cpArr" style="margin-left:auto;font-size:10px">▲</span>
+      </button>
+      <div class="cpbody" id="cpBody">
+        <div class="cpfr">
+          <button class="cpf active" data-cf="all"     onclick="filterCp(this)">All</button>
+          <button class="cpf" data-cf="T"   onclick="filterCp(this)">🔧 T · Tools</button>
+          <button class="cpf" data-cf="I"   onclick="filterCp(this)">📋 I · Information</button>
+          <button class="cpf" data-cf="M1"  onclick="filterCp(this)">👷 M · Manpower</button>
+          <button class="cpf" data-cf="M2"  onclick="filterCp(this)">📦 M · Materials</button>
+          <button class="cpf" data-cf="E"   onclick="filterCp(this)">⚙️ E · Equipment</button>
+          <button class="cpf" data-cf="S1"  onclick="filterCp(this)">⛑ S · Safety</button>
+          <button class="cpf" data-cf="S2"  onclick="filterCp(this)">🚧 S · Space/Access</button>
+          <button class="cpf" data-cf="open"    onclick="filterCp(this)">Open Only</button>
+          <button class="cpf" data-cf="overdue" onclick="filterCp(this)">Overdue</button>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:9px;color:var(--mu)" id="cpSt"></span>
+        </div>
+        <div class="cpg" id="cpG"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- STATUS MODAL -->
+<div class="mo" id="smMo">
+  <div class="md">
+    <h3 id="smTi">Update Status</h3>
+    <div class="mf"><label>Status</label>
+      <select id="smSt"><option value="not-started">◆ Not Started</option><option value="in-progress">◆ In Progress</option><option value="complete">◆ Complete</option><option value="delayed">◆ Delayed</option><option value="constrained">◆ Constrained</option></select>
+    </div>
+    <div class="mf"><label>% Complete</label><input type="number" id="smPct" min="0" max="100" value="0"></div>
+    <div class="mf"><label>Remarks</label><textarea id="smRmk" placeholder="e.g. Waiting for structural clearance…"></textarea></div>
+    <div class="mf"><label>Updated By</label><input type="text" id="smBy" placeholder="Name / Trade Contractor"></div>
+    <div id="smNav" style="margin-top:8px;padding:8px;background:var(--sf2);border-radius:5px;display:none;">
+      <div style="color:var(--mu);font-family:'DM Mono',monospace;font-size:9px;margin-bottom:5px">NAVIGATE TO</div>
+      <div id="smNavIn" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="ma">
+      <button class="btn" onclick="closeSM()">Cancel</button>
+      <button class="btn pri" onclick="saveSM()">Save &amp; Propagate ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROADBLOCK MODAL -->
+<div class="mo" id="rbMo">
+  <div class="md">
+    <h3>Add Roadblock / Constraint <span style="font-size:11px;color:var(--mu);font-family:'DM Mono',monospace;font-weight:400">(TIMMESS)</span></h3>
+    <div class="mf"><label>Description</label><textarea id="rbDesc" placeholder="Describe the constraint or roadblock…" style="min-height:60px"></textarea></div>
+    <div class="mf"><label>Category (TIMMESS)</label>
+      <select id="rbCat">
+        <option value="T">🔧 T · Tools (crane, scaffolding, formwork, etc.)</option>
+        <option value="I">📋 I · Information (drawings, MOS, approvals, permits)</option>
+        <option value="M1">👷 M · Manpower (labour shortage, skill gap)</option>
+        <option value="M2">📦 M · Materials (supply chain, delivery delay)</option>
+        <option value="E">⚙️ E · Equipment (plant breakdown, procurement)</option>
+        <option value="S1">⛑ S · Safety (stop-work, incident, inspection)</option>
+        <option value="S2">🚧 S · Space/Access (staging, access road, scaffold)</option>
+      </select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="mf"><label>Block / Area</label>
+        <select id="rbBlk">
+          <option value="">All / General</option>
+          <option value="blk6">OCD Block 6</option><option value="blk5">PBD Block 5</option>
+          <option value="blk4">PBD Block 4</option><option value="blk3">PBD Block 3</option>
+          <option value="blk2">PBD Block 2</option><option value="blk1">PBD Block 1</option>
+        </select>
+      </div>
+      <div class="mf"><label>Phase / Trade</label>
+        <select id="rbPhase">
+          <option value="">General</option>
+          <option>RC Piling</option><option>Sub-structure</option><option>Superstructure</option>
+          <option>Architectural</option><option>M&E Works</option><option>Plumbing</option>
+          <option>Fire Protection</option><option>ACMV</option><option>BMS</option><option>Lift</option><option>T&C</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="mf"><label>Due Date (resolve by)</label><input type="date" id="rbDue"></div>
+      <div class="mf"><label>Owner / Responsible</label><input type="text" id="rbOwner" placeholder="Name or Team"></div>
+    </div>
+    <div class="mf"><label>Impact</label>
+      <select id="rbImpact">
+        <option value="low">Low – Minor inconvenience</option>
+        <option value="medium">Medium – Affects schedule</option>
+        <option value="high" selected>High – Stops work</option>
+        <option value="critical">Critical – Programme risk</option>
+      </select>
+    </div>
+    <div class="mf"><label>Action Plan</label><textarea id="rbAction" placeholder="Steps being taken to resolve…" style="min-height:45px"></textarea></div>
+    <div class="ma">
+      <button class="btn" onclick="closeRb()">Cancel</button>
+      <button class="btn pri" onclick="saveRb()">Save Roadblock ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="mo" id="atMo">
+  <div class="md">
+    <h3>Add Task to Weekly Plan</h3>
+    <div class="mf"><label>Task Name</label><input type="text" id="ntN" placeholder="e.g. Formwork Blk3 FL-05"></div>
+    <div class="mf"><label>Block</label>
+      <select id="ntBl"><option>OCD Block 6</option><option>PBD Block 5</option><option>PBD Block 4</option><option>PBD Block 3</option><option>PBD Block 2</option><option>PBD Block 1</option></select>
+    </div>
+    <div class="mf"><label>Trade</label>
+      <select id="ntTr"><option>RC</option><option>Arch</option><option>ME</option><option>Plumbing</option><option>Fire</option><option>ACMV</option><option>BMS</option><option>Lift</option><option>TC</option></select>
+    </div>
+    <div class="mf"><label>Day</label>
+      <select id="ntDy"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option></select>
+    </div>
+    <div class="mf"><label>Crew Size</label><input type="number" id="ntCr" value="5" min="1" max="200"></div>
+    <div class="ma">
+      <button class="btn" onclick="document.getElementById('atMo').classList.remove('open')">Cancel</button>
+      <button class="btn pri" onclick="saveTask()">Add Task ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="mo" id="impMo">
+  <div class="md">
+    <h3>Import MS Project / Excel</h3>
+    <div class="drop-zone" id="dz" onclick="document.getElementById('fileInput').click()"
+      ondragover="event.preventDefault();this.classList.add('over')"
+      ondragleave="this.classList.remove('over')"
+      ondrop="handleDrop(event)">
+      <div style="font-size:26px;margin-bottom:5px">📄</div>
+      <p style="font-size:11px;color:var(--mu)"><strong style="color:var(--tx)">Click or drag &amp; drop</strong><br>.xlsx / .xls / .csv from MS Project</p>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(this.files[0])">
+    <div class="ma">
+      <button class="btn" onclick="closeImp()">Cancel</button>
+      <button class="btn pri" onclick="closeImp();showToast('SKWPBD data already loaded ✓')">Load SKWPBD Data</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  CONSTANTS & DATA
+// ══════════════════════════════════════════════════════
+const TCL={Piling:'#4b5563',RC:'#374151',Arch:'#7c3aed',ME:'#3b82f6',Plumbing:'#06b6d4',ELV:'#38bdf8',Fire:'#ef4444',ACMV:'#10b981',BMS:'#059669',Lift:'#f59e0b',TC:'#f97316',Prelim:'#1e293b'};
+const SM={'not-started':{l:'Not Started',c:'not-started',d:'#6b7280'},'in-progress':{l:'In Progress',c:'in-progress',d:'#3b82f6'},'complete':{l:'Complete',c:'complete',d:'#10b981'},'delayed':{l:'Delayed',c:'delayed',d:'#ef4444'},'constrained':{l:'Constrained',c:'constrained',d:'#f59e0b'}};
+const SO=['not-started','in-progress','complete','delayed','constrained'];
+const TIMSS={T:{l:'Tools',ic:'🔧'},I:{l:'Information/Drawings',ic:'📋'},M1:{l:'Manpower',ic:'👷'},M2:{l:'Materials',ic:'📦'},E:{l:'Equipment',ic:'⚙️'},S1:{l:'Safety',ic:'⛑'},S2:{l:'Space/Access',ic:'🚧'}};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat'];
+const BASE=new Date('2026-01-05');
+
+// Stores
+const STATUS={};   // pKey→{status,pct,remarks,updatedBy}
+const TDONE={};    // wKey→{tid→bool}
+const EL3={};      // wKey→[extras]
+const EL4={};      // wKey→[extras]
+const RB=[];       // [{id,cat,desc,block,phase,due,owner,impact,action,level,resolved,createdAt}]
+const PPC_H={};    // wKey→{planned,done}  weekly history
+
+let _smKey=null,_smFrom=null,_rbLevel='l1';
+let _wkOff=0,_l3b=null,_l4b=null,_cpFilter='all',_cpOpen=false;
+
+const BLOCKS=[
+  {id:'blk6',name:'OCD Block 6',color:'#ef4444',floors:12,phases:[
+    {name:'RC Piling',trade:'Piling',start:'2026-01-02',end:'2026-03-31',dur:73},
+    {name:'Sub-structure',trade:'RC',start:'2026-04-01',end:'2026-07-11',dur:86},
+    {name:'Superstructure',trade:'RC',start:'2026-06-22',end:'2027-03-05',dur:215},
+    {name:'Architectural',trade:'Arch',start:'2026-10-08',end:'2027-07-26',dur:242},
+    {name:'M&E Works',trade:'ME',start:'2026-06-18',end:'2027-09-30',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-10-08',end:'2027-06-04',dur:180},
+    {name:'Fire Protection',trade:'Fire',start:'2026-09-24',end:'2027-07-29',dur:257},
+    {name:'ACMV',trade:'ACMV',start:'2026-10-08',end:'2027-04-07',dur:149},
+    {name:'BMS',trade:'BMS',start:'2026-10-08',end:'2027-08-26',dur:268},
+    {name:'Lift',trade:'Lift',start:'2027-03-16',end:'2027-05-27',dur:61},
+    {name:'T&C',trade:'TC',start:'2027-04-10',end:'2027-09-30',dur:147},
+  ],milestones:[{name:'Piling Complete',date:'2026-03-31'},{name:'Superstructure TOP',date:'2027-03-05'},{name:'ESS Power On',date:'2027-05-31'},{name:'Arch Handover',date:'2027-07-26'},{name:'T&C Complete',date:'2027-09-30'}]},
+  {id:'blk5',name:'PBD Block 5',color:'#8b5cf6',floors:12,phases:[
+    {name:'RC Piling',trade:'Piling',start:'2026-01-06',end:'2026-03-31',dur:70},
+    {name:'Sub-structure',trade:'RC',start:'2026-04-08',end:'2026-07-02',dur:73},
+    {name:'Superstructure',trade:'RC',start:'2026-07-03',end:'2027-04-05',dur:229},
+    {name:'Architectural',trade:'Arch',start:'2026-10-20',end:'2027-07-09',dur:218},
+    {name:'M&E Works',trade:'ME',start:'2026-06-30',end:'2027-10-13',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-10-20',end:'2027-06-09',dur:192},
+    {name:'Fire Protection',trade:'Fire',start:'2026-10-06',end:'2027-07-24',dur:243},
+    {name:'ACMV',trade:'ACMV',start:'2026-10-20',end:'2027-04-19',dur:149},
+    {name:'BMS',trade:'BMS',start:'2026-10-20',end:'2027-08-21',dur:254},
+    {name:'Lift',trade:'Lift',start:'2027-04-14',end:'2027-06-24',dur:61},
+    {name:'T&C',trade:'TC',start:'2027-04-16',end:'2027-10-13',dur:153},
+  ],milestones:[{name:'Piling Complete',date:'2026-03-31'},{name:'Superstructure TOP',date:'2027-04-05'},{name:'Arch Handover',date:'2027-07-09'},{name:'Bulk Meter On',date:'2027-06-09'},{name:'T&C Complete',date:'2027-10-13'}]},
+  {id:'blk4',name:'PBD Block 4',color:'#ec4899',floors:12,phases:[
+    {name:'RC Piling',trade:'Piling',start:'2026-01-09',end:'2026-03-18',dur:57},
+    {name:'Sub-structure',trade:'RC',start:'2026-03-26',end:'2026-07-10',dur:90},
+    {name:'Superstructure',trade:'RC',start:'2026-06-19',end:'2027-01-22',dur:183},
+    {name:'Architectural',trade:'Arch',start:'2026-09-03',end:'2027-05-21',dur:216},
+    {name:'M&E Works',trade:'ME',start:'2026-05-16',end:'2027-09-29',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-09-03',end:'2027-04-17',dur:188},
+    {name:'Fire Protection',trade:'Fire',start:'2026-09-03',end:'2027-07-24',dur:271},
+    {name:'ACMV',trade:'ACMV',start:'2026-10-08',end:'2027-06-01',dur:195},
+    {name:'BMS',trade:'BMS',start:'2026-10-08',end:'2027-08-06',dur:252},
+    {name:'Lift',trade:'Lift',start:'2027-02-01',end:'2027-04-16',dur:61},
+    {name:'T&C',trade:'TC',start:'2027-03-16',end:'2027-09-29',dur:167},
+  ],milestones:[{name:'Piling Complete',date:'2026-03-18'},{name:'Superstructure TOP',date:'2027-01-22'},{name:'Arch Handover',date:'2027-05-21'},{name:'Bulk Meter On',date:'2027-04-17'},{name:'T&C Complete',date:'2027-09-29'}]},
+  {id:'blk3',name:'PBD Block 3',color:'#f59e0b',floors:12,phases:[
+    {name:'Site Formation',trade:'Prelim',start:'2025-12-19',end:'2026-02-10',dur:44},
+    {name:'RC Piling',trade:'Piling',start:'2026-02-11',end:'2026-04-27',dur:61},
+    {name:'Sub-structure',trade:'RC',start:'2026-05-05',end:'2026-08-25',dur:96},
+    {name:'Superstructure',trade:'RC',start:'2026-08-08',end:'2027-03-31',dur:194},
+    {name:'Architectural',trade:'Arch',start:'2026-11-05',end:'2027-06-14',dur:182},
+    {name:'M&E Works',trade:'ME',start:'2026-06-03',end:'2027-10-01',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-11-05',end:'2027-06-21',dur:188},
+    {name:'Fire Protection',trade:'Fire',start:'2026-11-05',end:'2027-08-03',dur:225},
+    {name:'ACMV',trade:'ACMV',start:'2026-12-11',end:'2027-07-15',dur:179},
+    {name:'BMS',trade:'BMS',start:'2026-12-11',end:'2027-10-01',dur:245},
+    {name:'Lift',trade:'Lift',start:'2027-04-09',end:'2027-06-19',dur:61},
+    {name:'T&C',trade:'TC',start:'2027-05-04',end:'2027-09-25',dur:124},
+  ],milestones:[{name:'Site Formation Done',date:'2026-02-10'},{name:'Piling Complete',date:'2026-04-27'},{name:'Superstructure TOP',date:'2027-03-31'},{name:'Arch Handover',date:'2027-06-14'},{name:'T&C Complete',date:'2027-09-25'}]},
+  {id:'blk2',name:'PBD Block 2',color:'#3b82f6',floors:12,phases:[
+    {name:'Site Formation',trade:'Prelim',start:'2025-12-19',end:'2026-02-20',dur:63},
+    {name:'RC Piling',trade:'Piling',start:'2026-02-23',end:'2026-05-08',dur:62},
+    {name:'Sub-structure',trade:'RC',start:'2026-05-15',end:'2026-09-04',dur:96},
+    {name:'Superstructure',trade:'RC',start:'2026-08-19',end:'2027-05-10',dur:219},
+    {name:'Architectural',trade:'Arch',start:'2026-12-10',end:'2027-07-17',dur:182},
+    {name:'M&E Works',trade:'ME',start:'2026-06-13',end:'2027-10-25',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-12-10',end:'2027-07-24',dur:188},
+    {name:'Fire Protection',trade:'Fire',start:'2026-12-10',end:'2027-09-25',dur:241},
+    {name:'ACMV',trade:'ACMV',start:'2026-12-11',end:'2027-07-15',dur:179},
+    {name:'BMS',trade:'BMS',start:'2027-01-16',end:'2027-09-20',dur:206},
+    {name:'Lift',trade:'Lift',start:'2027-05-19',end:'2027-07-28',dur:61},
+    {name:'T&C',trade:'TC',start:'2027-06-09',end:'2027-10-25',dur:118},
+  ],milestones:[{name:'Piling Complete',date:'2026-05-08'},{name:'Superstructure TOP',date:'2027-05-10'},{name:'Arch Handover',date:'2027-07-17'},{name:'Bulk Meter On',date:'2027-07-24'},{name:'T&C Complete',date:'2027-10-25'}]},
+  {id:'blk1',name:'PBD Block 1',color:'#00d4aa',floors:12,phases:[
+    {name:'Site Formation',trade:'Prelim',start:'2025-12-19',end:'2026-02-28',dur:71},
+    {name:'RC Piling',trade:'Piling',start:'2026-03-02',end:'2026-05-30',dur:75},
+    {name:'Sub-structure',trade:'RC',start:'2026-06-06',end:'2026-09-19',dur:90},
+    {name:'Superstructure',trade:'RC',start:'2026-09-04',end:'2027-05-26',dur:219},
+    {name:'Architectural',trade:'Arch',start:'2026-12-28',end:'2027-08-03',dur:182},
+    {name:'M&E Works',trade:'ME',start:'2026-07-07',end:'2027-10-15',dur:300},
+    {name:'Plumbing',trade:'Plumbing',start:'2026-12-28',end:'2027-08-17',dur:193},
+    {name:'Fire Protection',trade:'Fire',start:'2026-12-28',end:'2027-08-26',dur:201},
+    {name:'ACMV',trade:'ACMV',start:'2026-12-11',end:'2027-08-20',dur:209},
+    {name:'BMS',trade:'BMS',start:'2027-01-14',end:'2027-08-19',dur:181},
+    {name:'Lift',trade:'Lift',start:'2027-05-14',end:'2027-08-04',dur:71},
+    {name:'T&C',trade:'TC',start:'2027-06-21',end:'2027-10-15',dur:100},
+  ],milestones:[{name:'Piling Complete',date:'2026-05-30'},{name:'Superstructure TOP',date:'2027-05-26'},{name:'Arch Handover',date:'2027-08-03'},{name:'Bulk Meter On',date:'2027-08-17'},{name:'T&C Complete',date:'2027-10-15'}]},
+];
+
+// ══════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════
+function pKey(bid,ph){return`${bid}|${ph}`;}
+function getS(k){return STATUS[k]||{status:'not-started',pct:0,remarks:'',updatedBy:''};}
+function fmt(d){if(!d)return'-';return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+function fS(d){if(!d)return'-';return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});}
+function hStr(s){let h=0;for(let i=0;i<s.length;i++)h=(Math.imul(31,h)+s.charCodeAt(i))|0;return h;}
+function daysFromNow(dateStr){const d=new Date(dateStr),n=new Date('2026-03-03');return Math.round((d-n)/86400000);}
+function dueCls(dateStr){const d=daysFromNow(dateStr);if(d<0)return'ov';if(d<7)return'soon';return'ok';}
+function dueLabel(dateStr){const d=new Date(dateStr);const cls=dueCls(dateStr);const delta=daysFromNow(dateStr);const sfx=delta<0?`(${-delta}d overdue)`:delta===0?'(today)':delta<7?`(${delta}d)`:'';return`<span class="rbdu ${cls}">📅 ${fS(d)} ${sfx}</span>`;}
+function impColor(imp){return{low:'#6b7280',medium:'#f59e0b',high:'#ef4444',critical:'#7c3aed'}[imp]||'#6b7280';}
+let _tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),2800);}
+
+// ══════════════════════════════════════════════════════
+//  PPC DASHBOARD
+// ══════════════════════════════════════════════════════
+function ppcColor(v){return v>=80?'var(--ac)':v>=50?'var(--ac4)':'#ef4444';}
+
+function renderPpcDash(elId, planned, done, label, byTrade){
+  const el=document.getElementById(elId);if(!el)return;
+  const ppc=planned?Math.round(done/planned*100):0;
+  const col=ppcColor(ppc);
+  // weekly history (last 8 weeks)
+  const now=new Date('2026-03-03');
+  const hist=[];
+  for(let i=7;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i*7);const k=d.toISOString().slice(0,10);const h=PPC_H[k];hist.push({k,v:h?Math.round(h.done/Math.max(h.planned,1)*100):0,l:fS(d)});}
+  const maxH=Math.max(...hist.map(h=>h.v),1);
+  // by trade counts
+  const tradeRows=Object.entries(byTrade).map(([tr,{p,d}])=>{
+    const tv=p?Math.round(d/p*100):0;
+    return`<div class="pbr"><span class="pbl">${tr}</span><div class="pbt"><div class="pbf" style="width:${tv}%;background:${ppcColor(tv)}"></div></div><span class="pbv">${tv}%</span></div>`;
+  }).join('');
+  el.innerHTML=`<div class="ppcd">
+    <div class="ppct">${label} PPC Tracker <span style="margin-left:auto;color:${col};font-size:12px">${ppc}%</span></div>
+    <div class="pr">
+      <div class="pb2"><div class="pb2v" style="color:${col}">${ppc}%</div><div class="pb2l">PPC</div>
+        <div style="font-size:9px;color:var(--mu);margin-top:4px;font-family:'DM Mono',monospace">P:${planned} D:${done}</div>
+      </div>
+      <div class="pbars">${tradeRows||'<span style="font-size:9px;color:var(--mu)">No data yet</span>'}</div>
+      <div class="psp">
+        <div class="pspl">8-Week PPC History</div>
+        <div class="spk">${hist.map(h=>`<div class="spkc" style="height:${Math.round(h.v/maxH*100)}%;background:${ppcColor(h.v)};opacity:.85" data-tip="${h.l}: ${h.v}%"></div>`).join('')}</div>
+        <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--mu);font-family:'DM Mono',monospace;margin-top:2px"><span>${hist[0].l}</span><span>${hist[hist.length-1].l}</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function computePpcByTrade(wk,blkFilter){
+  const byT={};
+  BLOCKS.forEach(blk=>{
+    if(blkFilter&&blk.id!==blkFilter) return;
+    blk.phases.forEach(ph=>{
+      const ws=getWk();const we=new Date(ws);we.setDate(we.getDate()+6);
+      const ps=new Date(ph.start),pe=new Date(ph.end);
+      if(ws<=pe&&we>=ps){
+        const tr=ph.trade;if(!byT[tr])byT[tr]={p:0,d:0};
+        byT[tr].p++;
+        const tid=`${blk.id}|${ph.name}`;
+        if((TDONE[wk]||{})[tid]) byT[tr].d++;
+      }
+    });
+  });
+  return byT;
+}
+
+// ══════════════════════════════════════════════════════
+//  ROADBLOCK SYSTEM
+// ══════════════════════════════════════════════════════
+function openRbModal(level){_rbLevel=level;closeAllModals();document.getElementById('rbMo').classList.add('open');}
+function closeRb(){document.getElementById('rbMo').classList.remove('open');}
+
+function saveRb(){
+  const desc=document.getElementById('rbDesc').value.trim();
+  if(!desc){alert('Please enter a description');return;}
+  RB.push({
+    id:Date.now(),
+    cat:document.getElementById('rbCat').value,
+    desc,
+    block:document.getElementById('rbBlk').value,
+    phase:document.getElementById('rbPhase').value,
+    due:document.getElementById('rbDue').value,
+    owner:document.getElementById('rbOwner').value,
+    impact:document.getElementById('rbImpact').value,
+    action:document.getElementById('rbAction').value,
+    level:_rbLevel,
+    resolved:false,
+    createdAt:new Date().toISOString(),
+  });
+  closeRb();
+  ['rbDesc','rbOwner','rbAction'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('rbDue').value='';
+  renderAllRb();
+  reRenderCurrent();
+  showToast('Roadblock logged ✓');
+}
+
+function resolveRb(id){
+  const r=RB.find(x=>x.id===id);if(r) r.resolved=!r.resolved;
+  renderAllRb();
+}
+
+function deleteRb(id){
+  const i=RB.findIndex(x=>x.id===id);if(i>-1)RB.splice(i,1);
+  renderAllRb();
+}
+
+function rbCard(r){
+  const tm=TIMSS[r.cat]||{l:r.cat,ic:'⚠'};
+  const isOv=r.due&&daysFromNow(r.due)<0&&!r.resolved;
+  const blk=r.block?BLOCKS.find(b=>b.id===r.block):'';
+  return`<div class="rbc ${isOv?'ov':''} ${r.resolved?'rs':''}">
+    <div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:3px">
+      <span class="tc tc-${r.cat}">${tm.ic} ${r.cat}</span>
+      ${r.resolved?'<span style="font-size:9px;color:#34d399;font-family:DM Mono,monospace">✓ Resolved</span>':''}
+      <span style="margin-left:auto;font-size:9px;font-family:DM Mono,monospace;color:${impColor(r.impact)}">${r.impact.toUpperCase()}</span>
+    </div>
+    <div class="rbd">${r.desc}</div>
+    <div class="rbm">
+      ${r.due?dueLabel(r.due):''}
+      ${r.owner?`<span class="rbow">👤 ${r.owner}</span>`:''}
+      ${blk?`<span class="rblv" style="border-color:${blk.color};color:${blk.color}">${blk.name}</span>`:''}
+      ${r.phase?`<span class="rblv">${r.phase}</span>`:''}
+      <span class="rblv">${r.level.toUpperCase()}</span>
+    </div>
+    ${r.action?`<div style="font-size:9px;color:var(--mu);margin-top:4px;padding:4px 6px;background:var(--sf);border-radius:3px;font-family:DM Mono,monospace">▶ ${r.action}</div>`:''}
+    <div class="rba">
+      <button class="rbb ${r.resolved?'rs':''}" onclick="resolveRb(${r.id})">${r.resolved?'↩ Reopen':'✓ Resolve'}</button>
+      <button class="rbb dl" onclick="deleteRb(${r.id})">✕ Delete</button>
+    </div>
+  </div>`;
+}
+
+function renderAllRb(){
+  const open=RB.filter(r=>!r.resolved).length;
+  const ov=RB.filter(r=>!r.resolved&&r.due&&daysFromNow(r.due)<0).length;
+  document.getElementById('cpBdg').textContent=`${open} open${ov?` · ${ov} overdue`:''}`;
+  document.getElementById('cpSt').textContent=`Total: ${RB.length} · Resolved: ${RB.length-open} · Open: ${open}`;
+  renderCpGrid();
+}
+
+function renderCpGrid(){
+  const f=_cpFilter;
+  let filtered=RB.filter(r=>{
+    if(f==='all') return true;
+    if(f==='open') return !r.resolved;
+    if(f==='overdue') return !r.resolved&&r.due&&daysFromNow(r.due)<0;
+    return r.cat===f;
+  });
+  document.getElementById('cpG').innerHTML=filtered.length
+    ? filtered.map(rbCard).join('')
+    : '<div style="font-size:11px;color:var(--mu);padding:8px;font-family:DM Mono,monospace">No roadblocks match this filter</div>';
+}
+
+function filterCp(btn){
+  _cpFilter=btn.getAttribute('data-cf');
+  document.querySelectorAll('.cpf').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCpGrid();
+}
+
+function toggleCp(){
+  _cpOpen=!_cpOpen;
+  document.getElementById('cpBody').classList.toggle('open',_cpOpen);
+  document.getElementById('cpArr').textContent=_cpOpen?'▼':'▲';
+  if(_cpOpen) renderCpGrid();
+}
+
+// Count roadblocks for a phase
+function phaseRbCount(blkId,phName){return RB.filter(r=>!r.resolved&&r.block===blkId&&r.phase===phName).length;}
+function levelRbCount(lv){return RB.filter(r=>!r.resolved&&r.level===lv).length;}
+
+// ══════════════════════════════════════════════════════
+//  STATUS MODAL
+// ══════════════════════════════════════════════════════
+function openSM(blkId,phName,from){
+  const k=pKey(blkId,phName);_smKey=k;_smFrom=from;
+  const s=getS(k);const blk=BLOCKS.find(b=>b.id===blkId);
+  document.getElementById('smTi').textContent=`${phName} — ${blk?.name||blkId}`;
+  document.getElementById('smSt').value=s.status;
+  document.getElementById('smPct').value=s.pct;
+  document.getElementById('smRmk').value=s.remarks;
+  document.getElementById('smBy').value=s.updatedBy;
+  const ni=document.getElementById('smNavIn');ni.innerHTML='';
+  const navs=[];
+  if(from!=='l1')navs.push({t:'← L1',fn:()=>{closeSM();navTo('l1');}});
+  if(from!=='l2')navs.push({t:'L2 Takt →',fn:()=>{closeSM();drillTakt(blkId);}});
+  if(from!=='l3')navs.push({t:'L3 Lookahead →',fn:()=>{closeSM();drillLA(blkId,phName);}});
+  if(from!=='l4')navs.push({t:'L4 Weekly →',fn:()=>{closeSM();drillWk(null,blkId,phName);}});
+  navs.forEach(n=>{const b=document.createElement('button');b.className='dl';b.textContent=n.t;b.onclick=n.fn;ni.appendChild(b);});
+  document.getElementById('smNav').style.display=navs.length?'block':'none';
+  document.getElementById('smMo').classList.add('open');
+}
+function closeSM(){document.getElementById('smMo').classList.remove('open');}
+function saveSM(){
+  if(!_smKey)return;
+  STATUS[_smKey]={status:document.getElementById('smSt').value,pct:parseInt(document.getElementById('smPct').value)||0,remarks:document.getElementById('smRmk').value,updatedBy:document.getElementById('smBy').value,updatedAt:new Date().toISOString()};
+  closeSM();
+  renderL1();if(document.getElementById('l2').classList.contains('active'))renderTakt();
+  if(document.getElementById('l3').classList.contains('active'))renderL3();
+  if(document.getElementById('l4').classList.contains('active'))renderL4();
+  showToast('Status saved & propagated ✓');
+}
+
+// ══════════════════════════════════════════════════════
+//  L1 – MILESTONES
+// ══════════════════════════════════════════════════════
+function renderL1(){
+  const TODAY=new Date('2026-03-03');
+  let tot=0,done=0,del=0,con=0,inp=0;
+  BLOCKS.forEach(b=>b.phases.forEach(p=>{tot++;const s=getS(pKey(b.id,p.name));if(s.status==='complete')done++;else if(s.status==='delayed')del++;else if(s.status==='constrained')con++;else if(s.status==='in-progress')inp++;}));
+  document.getElementById('l1Sum').innerHTML=`
+    <div class="sk"><div class="sv">${tot}</div><div class="sl2">Phases</div></div>
+    <div class="sk" style="border-color:rgba(59,130,246,.3)"><div class="sv" style="color:#60a5fa">${inp}</div><div class="sl2">In Progress</div></div>
+    <div class="sk" style="border-color:rgba(16,185,129,.3)"><div class="sv">${done}</div><div class="sl2">Complete</div></div>
+    <div class="sk" style="border-color:rgba(239,68,68,.3)"><div class="sv" style="color:#f87171">${del}</div><div class="sl2">Delayed</div></div>
+    <div class="sk" style="border-color:rgba(245,158,11,.3)"><div class="sv" style="color:var(--ac4)">${con}</div><div class="sl2">Constrained</div></div>
+    <div class="sk" style="border-color:rgba(239,68,68,.3)"><div class="sv" style="color:#f87171;font-size:14px">${RB.filter(r=>!r.resolved).length}</div><div class="sl2">Open RBs</div></div>
+    <div class="sk"><div class="sv" style="font-size:13px">Dec'27</div><div class="sl2">Target TOP</div></div>
+  `;
+  // PPC for L1
+  const byT={};
+  BLOCKS.forEach(b=>b.phases.forEach(p=>{const tr=p.trade;if(!byT[tr])byT[tr]={p:0,d:0};byT[tr].p++;if(getS(pKey(b.id,p.name)).status==='complete')byT[tr].d++;}));
+  renderPpcDash('l1Ppc',tot,done,'L1 Phase',byT);
+
+  const grid=document.getElementById('mg');grid.innerHTML='';
+  BLOCKS.forEach(blk=>{
+    const bS=new Date(blk.phases[0].start),bE=new Date(blk.phases[blk.phases.length-1].end);
+    const el=Math.max(0,Math.min(Math.round((TODAY-bS)/(bE-bS)*100),100));
+    let totPct=0;blk.phases.forEach(p=>totPct+=getS(pKey(blk.id,p.name)).pct);
+    const avg=Math.round(totPct/blk.phases.length);
+    const hasDel=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='delayed');
+    const hasCon=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='constrained');
+    const hasInP=blk.phases.some(p=>getS(pKey(blk.id,p.name)).status==='in-progress');
+    const allD=blk.phases.every(p=>getS(pKey(blk.id,p.name)).status==='complete');
+    const bst=allD?'complete':hasDel?'delayed':hasCon?'constrained':hasInP?'in-progress':'not-started';
+    const bsm=SM[bst];
+    const rbCnt=RB.filter(r=>!r.resolved&&r.block===blk.id).length;
+    const card=document.createElement('div');card.className=`mc ${blk.id}`;
+    card.innerHTML=`
+      <div class="mc-top">
+        <div><div class="mc-ph">${blk.id.toUpperCase()}</div><div class="mc-t">${blk.name}</div></div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+          <span class="sc ${bsm.c}" onclick="openSM('${blk.id}','${blk.phases[0].name}','l1')">${bsm.l}</span>
+          ${rbCnt?`<span style="background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:20px;padding:1px 6px;font-size:8px;font-family:DM Mono,monospace">⚠ ${rbCnt} roadblock${rbCnt>1?'s':''}</span>`:''}
+        </div>
+      </div>
+      <div class="mc-dates">
+        <div class="mc-d"><span>Start</span>${fmt(bS)}</div>
+        <div class="mc-d"><span>End</span>${fmt(bE)}</div>
+        <div class="mc-d"><span>Progress</span>${avg}%</div>
+      </div>
+      <div class="bt"><div class="bf" style="width:${avg}%;background:${blk.color}"></div></div>
+      <div class="bp">${avg}% complete · ${el}% time elapsed</div>
+      <div class="mp">
+        ${blk.phases.map(ph=>{
+          const s=getS(pKey(blk.id,ph.name));const sm2=SM[s.status];
+          const pRb=phaseRbCount(blk.id,ph.name);
+          return`<div class="mr">
+            <div class="mr-dot" style="background:${sm2.d}"></div>
+            <span class="mr-n">${ph.name}</span>
+            ${pRb?`<span style="color:#f87171;font-size:8px;font-family:DM Mono,monospace">⚠${pRb}</span>`:''}
+            <span class="mr-d" style="color:${blk.color}">${fS(new Date(ph.start))}–${fS(new Date(ph.end))}</span>
+            <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 5px" onclick="openSM('${blk.id}','${ph.name}','l1')">${sm2.l}</span>
+          </div>`;
+        }).join('')}
+        ${blk.milestones.map(m=>`<div class="mr"><div class="mr-dot" style="background:${blk.color}"></div><span class="mr-n" style="font-weight:600">★ ${m.name}</span><span class="mr-d" style="color:${blk.color};font-weight:600">${fS(new Date(m.date))}</span></div>`).join('')}
+      </div>
+      <div class="mc-ft">
+        <button class="db" onclick="openRbModal('l1');document.getElementById('rbBlk').value='${blk.id}'">⚠ Add Roadblock</button>
+        <button class="db" onclick="drillTakt('${blk.id}')">L2 Takt →</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  L2 – TAKT MATRIX
+// ══════════════════════════════════════════════════════
+function renderTakt(fBlk){
+  if(fBlk) document.getElementById('taktBlockSel').value=fBlk;
+  const bf=document.getElementById('taktBlockSel').value;
+  const tf=document.getElementById('taktTradeSel').value;
+  const blocks=bf==='all'?BLOCKS:BLOCKS.filter(b=>b.id===bf);
+  const weeks=[];let d=new Date('2026-01-05');const we=new Date('2027-10-31');
+  while(d<=we){weeks.push(new Date(d));d.setDate(d.getDate()+7);}
+  const MAXW=Math.min(weeks.length,56);
+  const used=new Set();blocks.forEach(b=>b.phases.forEach(p=>used.add(p.trade)));
+  document.getElementById('tleg').innerHTML=Array.from(used).map(t=>`<div class="li"><div class="ls" style="background:${TCL[t]||'#555'}"></div>${t}</div>`).join('');
+  // rows: sub-str first, then floor 1→12
+  const rows=[];
+  blocks.forEach(blk=>{
+    rows.push({blk,fl:0,lbl:'Sub-str'});
+    for(let fl=1;fl<=blk.floors;fl++) rows.push({blk,fl,lbl:`Floor ${String(fl).padStart(2,'0')}`});
+  });
+  // month spans
+  const msp=[];let pm='',ps=0;
+  weeks.slice(0,MAXW).forEach(w=>{const mn=w.toLocaleString('default',{month:'short',year:'2-digit'});if(mn!==pm){if(pm)msp.push({mn:pm,s:ps});pm=mn;ps=1;}else ps++;});msp.push({mn:pm,s:ps});
+  let html='<thead><tr><th class="sh">Block · Level</th>'+msp.map(m=>`<th class="ml" colspan="${m.s}">${m.mn}</th>`).join('')+'</tr>';
+  html+='<tr><th class="sh">Space / Zone</th>'+weeks.slice(0,MAXW).map((w,i)=>`<th style="min-width:38px"><div style="font-weight:600">W${String(i+1).padStart(2,'0')}</div><div style="font-size:7px;color:var(--mu);font-weight:400;margin-top:1px">${w.getDate().toString().padStart(2,'0')}/${(w.getMonth()+1).toString().padStart(2,'0')}</div></th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(({blk,fl,lbl})=>{
+    html+=`<tr><td class="sc2"><div class="fl">${lbl}</div><div class="bk" style="color:${blk.color}">${blk.name}</div></td>`;
+    weeks.slice(0,MAXW).forEach(w=>{
+      const wE=new Date(w);wE.setDate(wE.getDate()+6);
+      let best=null;
+      blk.phases.forEach(ph=>{
+        if(tf!=='all'&&ph.trade!==tf) return;
+        const ps2=new Date(ph.start),pe=new Date(ph.end);
+        if(w>pe||wE<ps2) return;
+        if(fl===0){if(['Piling','RC','Prelim'].includes(ph.trade)&&!ph.name.includes('Super'))best=ph;}
+        else{const fd=((pe-ps2)/86400000)/blk.floors;const fs=new Date(ps2.getTime()+(fl-1)*fd*86400000);const fe=new Date(fs.getTime()+fd*86400000);if(w<=fe&&wE>=fs)best=ph;}
+      });
+      if(best){
+        const col=TCL[best.trade]||'#555';
+        const k=pKey(blk.id,best.name);const s=getS(k);const sm2=SM[s.status];
+        const rbN=phaseRbCount(blk.id,best.name);
+        let bg=col+'20',bd=col+'40';
+        if(s.status==='complete'){bg='rgba(6,95,70,.35)';bd='#10b981';}
+        else if(s.status==='delayed'){bg='rgba(127,29,29,.35)';bd='#ef4444';}
+        else if(s.status==='constrained'){bg='rgba(120,53,15,.35)';bd='#f59e0b';}
+        else if(s.status==='in-progress'){bg=col+'30';bd=col+'80';}
+        html+=`<td title="${best.name} · ${blk.name}\n${sm2.l}${rbN?' · ⚠'+rbN+' roadblock(s)':''}">
+          <div class="tcc" style="background:${bg};color:${col};border:1px solid ${bd}" onclick="openSM('${blk.id}','${best.name}','l2')">
+            ${best.trade.substring(0,2).toUpperCase()}
+            ${rbN?`<div style="position:absolute;top:1px;left:1px;font-size:7px;color:#f87171;line-height:1">⚠</div>`:''}
+            <div class="sd" style="background:${sm2.d}"></div>
+          </div></td>`;
+      } else html+='<td></td>';
+    });
+    html+='</tr>';
+  });
+  html+='</tbody>';
+  document.getElementById('tt').innerHTML=html;
+  const bc=document.getElementById('l2bc');
+  if(bf!=='all'){const blk=BLOCKS.find(b=>b.id===bf);bc.style.display='flex';bc.innerHTML=`<span class="bcl" onclick="navTo('l1')">L1 Milestones</span><span class="bcs">›</span><span>${blk?.name}</span><span class="bcs">›</span><span>L2 Takt</span><button class="db" style="margin-left:auto" onclick="drillLA('${bf}',null)">L3 Lookahead →</button>`;}
+  else bc.style.display='none';
+}
+
+// ══════════════════════════════════════════════════════
+//  L3 – 6-WEEK LOOKAHEAD
+// ══════════════════════════════════════════════════════
+function renderL3(fb,fp){
+  if(fb!==undefined)_l3b=fb;
+  const start=new Date(document.getElementById('laStart').value||'2026-10-05');
+  const grid=document.getElementById('lg');grid.innerHTML='';
+  let tot=0,dn=0;
+  const byT={};
+
+  for(let w=0;w<6;w++){
+    const ws=new Date(start);ws.setDate(ws.getDate()+w*7);
+    const wend=new Date(ws);wend.setDate(wend.getDate()+6);
+    const wk=ws.toISOString().slice(0,10);
+    const tasks=[];
+    BLOCKS.forEach(blk=>{
+      if(_l3b&&blk.id!==_l3b) return;
+      blk.phases.forEach(ph=>{
+        const ps=new Date(ph.start),pe=new Date(ph.end);
+        if(ws<=pe&&wend>=ps) tasks.push({blk,ph});
+      });
+    });
+    const extras=EL3[wk]||[];
+    const wTot=tasks.length+extras.length;
+    const wDn=tasks.filter(({blk,ph})=>getS(pKey(blk.id,ph.name)).status==='complete').length+extras.filter(e=>e.done).length;
+    tot+=wTot;dn+=wDn;
+    tasks.forEach(({ph})=>{const tr=ph.trade;if(!byT[tr])byT[tr]={p:0,d:0};byT[tr].p++;});
+    tasks.filter(({blk,ph})=>getS(pKey(blk.id,ph.name)).status==='complete').forEach(({ph})=>{if(byT[ph.trade])byT[ph.trade].d++;});
+    const wppc=wTot?Math.round(wDn/wTot*100):0;
+    // roadblocks for this week's level
+    const wkRb=RB.filter(r=>!r.resolved&&r.level==='l3');
+    const col=document.createElement('div');col.className='wc';
+    col.innerHTML=`<div class="wh2">
+        <div class="wn">W${String(w+1).padStart(2,'0')}</div>
+        <div class="wd">${fS(ws)} – ${fS(wend)}</div>
+        <div class="wp" style="color:${ppcColor(wppc)}">PPC: ${wppc}% &nbsp;(${wDn}/${wTot})</div>
+      </div>
+      <div class="wt">
+        ${tasks.map(({blk,ph})=>{
+          const k=pKey(blk.id,ph.name);const s=getS(k);const sm2=SM[s.status];
+          const pRb=phaseRbCount(blk.id,ph.name);
+          return`<div class="chip" style="border-color:${blk.color}">
+            <div class="ch"><div><div class="cn">${ph.name}</div><div class="cb" style="color:${blk.color}">${blk.name}</div></div>
+              <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 4px" onclick="openSM('${blk.id}','${ph.name}','l3')">${sm2.l}</span>
+            </div>
+            <div class="ca">
+              ${pRb?`<span style="color:#f87171;font-size:8px;font-family:DM Mono,monospace">⚠ ${pRb} RB</span>`:''}
+              <button class="dl" onclick="drillWk('${wk}','${blk.id}','${ph.name}')">L4→</button>
+              <button class="dl" onclick="drillTakt('${blk.id}')">L2↗</button>
+            </div>
+          </div>`;
+        }).join('')}
+        ${extras.map((e,ei)=>{const sm2=SM[e.status||'not-started'];return`<div class="chip" style="border-color:#555;opacity:.85">
+            <div class="ch"><div><div class="cn">${e.name}</div><div class="cb">${e.block}</div></div>
+              <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 4px;cursor:pointer" onclick="cycL3E('${wk}',${ei})">${sm2.l}</span>
+            </div></div>`;}).join('')}
+        <button class="ab" onclick="addL3('${wk}')">+ Add Task</button>
+      </div>`;
+    grid.appendChild(col);
+  }
+  const gppc=tot?Math.round(dn/tot*100):0;
+  document.getElementById('l3ppc').textContent=`6-Wk PPC: ${gppc}%`;
+  document.getElementById('l3ppc').style.color=ppcColor(gppc);
+  renderPpcDash('l3Ppc',tot,dn,'L3 Lookahead',byT);
+  const bc=document.getElementById('l3bc');
+  if(_l3b){const blk=BLOCKS.find(b=>b.id===_l3b);bc.style.display='flex';bc.innerHTML=`<span class="bcl" onclick="navTo('l1')">L1</span><span class="bcs">›</span><span class="bcl" onclick="drillTakt('${_l3b}')">L2·${blk?.name}</span><span class="bcs">›</span><span>L3 Lookahead</span>`;}
+  else bc.style.display='none';
+}
+function addL3(wk){const n=prompt('Task name:');if(!n)return;const b=prompt('Block:','PBD Block 1')||'General';if(!EL3[wk])EL3[wk]=[];EL3[wk].push({name:n,block:b,status:'not-started',done:false});renderL3();}
+function cycL3E(wk,ei){const t=EL3[wk]?.[ei];if(!t)return;const ci=SO.indexOf(t.status||'not-started');t.status=SO[(ci+1)%SO.length];t.done=t.status==='complete';renderL3();renderL1();}
+
+// ══════════════════════════════════════════════════════
+//  L4 – WEEKLY PLAN
+// ══════════════════════════════════════════════════════
+function getWk(){const d=new Date(BASE);d.setDate(d.getDate()+_wkOff*7);return d;}
+function renderL4(fb,fp){
+  if(fb!==undefined)_l4b=fb;
+  const ws=getWk();const wk=ws.toISOString().slice(0,10);
+  document.getElementById('wkLbl').textContent=`W${String(_wkOff+1).padStart(2,'0')} · ${ws.toLocaleString('default',{month:'short',year:'numeric'})}`;
+  const allT=[];
+  BLOCKS.forEach(blk=>{
+    if(_l4b&&blk.id!==_l4b) return;
+    blk.phases.forEach(ph=>{
+      const ps=new Date(ph.start),pe=new Date(ph.end);
+      const wend=new Date(ws);wend.setDate(ws.getDate()+6);
+      if(ws<=pe&&wend>=ps){
+        const tid=`${blk.id}|${ph.name}`;
+        const done=(TDONE[wk]||{})[tid]||false;
+        const di=Math.abs(hStr(tid))%6;
+        allT.push({tid,blk,ph,done,di});
+      }
+    });
+  });
+  const extras=EL4[wk]||[];
+  const tot=allT.length+extras.length;
+  const dn2=allT.filter(t=>t.done).length+extras.filter(e=>e.done).length;
+  const ppc=tot?Math.round(dn2/tot*100):0;
+  // store history
+  PPC_H[wk]={planned:tot,done:dn2};
+  document.getElementById('ppcV').textContent=ppc+'%';
+  document.getElementById('ppcV').style.color=ppcColor(ppc);
+  document.getElementById('ppcP').textContent=tot;
+  document.getElementById('ppcD').textContent=dn2;
+  // daily PPC
+  const byT=computePpcByTrade(wk,_l4b);
+  renderPpcDash('l4Ppc',tot,dn2,'L4 Weekly',byT);
+
+  const grid=document.getElementById('dg');grid.innerHTML='';
+  DAYS.forEach((day,di)=>{
+    const dd=new Date(ws);dd.setDate(ws.getDate()+di);
+    const dt=allT.filter(t=>t.di===di);
+    const de=extras.filter(e=>e.dayIdx===di);
+    const dTot=dt.length+de.length;
+    const dDn=dt.filter(t=>t.done).length+de.filter(e=>e.done).length;
+    const dppc=dTot?Math.round(dDn/dTot*100):null;
+    const col=document.createElement('div');col.className='dc';
+    col.innerHTML=`<div class="dh">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="dn">${day}</div>
+          ${dppc!==null?`<span style="font-family:DM Mono,monospace;font-size:9px;color:${ppcColor(dppc)}">${dppc}%</span>`:''}
+        </div>
+        <div class="dd">${fmt(dd)}</div>
+      </div>
+      <div class="dt2">
+        ${dt.map(t=>{const s=getS(pKey(t.blk.id,t.ph.name));const sm2=SM[s.status];
+          return`<div class="dtask" style="border-color:${t.blk.color}">
+            <div class="dr1">
+              <div class="ck ${t.done?'done':''}" onclick="togTask('${wk}','${t.tid}')"></div>
+              <div style="flex:1">
+                <div class="dtn" style="${t.done?'text-decoration:line-through;color:var(--mu)':''}">${t.ph.name}</div>
+                <div class="dtm" style="color:${t.blk.color}">${t.blk.name}</div>
+                <div class="dtm">${t.ph.trade}</div>
+              </div>
+            </div>
+            <div class="da">
+              <span class="sc ${sm2.c}" style="font-size:8px;padding:1px 4px" onclick="openSM('${t.blk.id}','${t.ph.name}','l4')">${sm2.l}</span>
+              <button class="dl" onclick="drillTakt('${t.blk.id}')">L2↗</button>
+              <button class="dl" onclick="drillLA('${t.blk.id}','${t.ph.name}')">L3↗</button>
+            </div>
+          </div>`;}).join('')}
+        ${de.map((e,ei)=>{const sm2=SM[e.status||'not-started'];
+          return`<div class="dtask" style="border-color:#555;opacity:.85">
+            <div class="dr1">
+              <div class="ck ${e.done?'done':''}" onclick="togEx('${wk}',${ei},${di})"></div>
+              <div style="flex:1"><div class="dtn" style="${e.done?'text-decoration:line-through;color:var(--mu)':''}">${e.name}</div>
+                <div class="dtm">${e.block} · ${e.trade||''}</div></div>
+            </div>
+            <div class="da"><span class="sc ${sm2.c}" style="font-size:8px;padding:1px 4px;cursor:pointer" onclick="cycExSt('${wk}',${ei},${di})">${sm2.l}</span></div>
+          </div>`;}).join('')}
+        <button class="ab" onclick="addDay('${wk}',${di})">+ Task</button>
+        <button class="ab" style="margin-top:2px" onclick="openRbModal('l4')">⚠ RB</button>
+      </div>`;
+    grid.appendChild(col);
+  });
+  const bc=document.getElementById('l4bc');
+  if(_l4b){const blk=BLOCKS.find(b=>b.id===_l4b);bc.style.display='flex';bc.innerHTML=`<span class="bcl" onclick="navTo('l1')">L1</span><span class="bcs">›</span><span class="bcl" onclick="drillTakt('${_l4b}')">L2·${blk?.name}</span><span class="bcs">›</span><span class="bcl" onclick="drillLA('${_l4b}',null)">L3</span><span class="bcs">›</span><span>L4 Weekly</span><button class="db" style="margin-left:auto" onclick="_l4b=null;renderL4()">All</button>`;}
+  else bc.style.display='none';
+}
+function togTask(wk,tid){if(!TDONE[wk])TDONE[wk]={};TDONE[wk][tid]=!TDONE[wk][tid];renderL4();renderL3();showToast('Task updated · PPC recalculated ✓');}
+function togEx(wk,ei,di){const e=(EL4[wk]||[]).find(x=>x._ei===ei&&x.dayIdx===di);if(e){e.done=!e.done;e.status=e.done?'complete':'not-started';}renderL4();}
+function cycExSt(wk,ei,di){const e=(EL4[wk]||[]).find(x=>x._ei===ei&&x.dayIdx===di);if(!e)return;const ci=SO.indexOf(e.status||'not-started');e.status=SO[(ci+1)%SO.length];e.done=e.status==='complete';renderL4();}
+function addDay(wk,di){const n=prompt('Task name:');if(!n)return;const b=prompt('Block:','PBD Block 1')||'General';const tr=prompt('Trade:','RC')||'RC';if(!EL4[wk])EL4[wk]=[];const ei=EL4[wk].length;EL4[wk].push({_ei:ei,name:n,block:b,trade:tr,dayIdx:di,done:false,status:'not-started',crew:5});renderL4();}
+function openAddTask(){document.getElementById('atMo').classList.add('open');}
+function saveTask(){
+  const ws=getWk();const wk=ws.toISOString().slice(0,10);
+  if(!EL4[wk])EL4[wk]=[];const ei=EL4[wk].length;const di=parseInt(document.getElementById('ntDy').value)||0;
+  EL4[wk].push({_ei:ei,name:document.getElementById('ntN').value||'Task',block:document.getElementById('ntBl').value,trade:document.getElementById('ntTr').value,dayIdx:di,done:false,status:'not-started',crew:parseInt(document.getElementById('ntCr').value)||5});
+  document.getElementById('atMo').classList.remove('open');renderL4();showToast('Task added ✓');
+}
+
+// ══════════════════════════════════════════════════════
+//  NAV & DRILL
+// ══════════════════════════════════════════════════════
+function drillTakt(blkId){navTo('l2');renderTakt(blkId);}
+function drillLA(blkId,ph){_l3b=blkId;navTo('l3');renderL3(blkId,ph);}
+function drillWk(wk,blkId,ph){_l4b=blkId;if(wk){const d=new Date(wk);_wkOff=Math.round((d-BASE)/604800000);}navTo('l4');renderL4(blkId,ph);}
+function goTakt(){if(_l4b)drillTakt(_l4b);else navTo('l2');}
+function goLA(){if(_l4b)drillLA(_l4b,null);else navTo('l3');}
+function chWk(dir){_wkOff+=dir;renderL4();}
+
+function navTo(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.remove('active');if(['l1','l2','l3','l4'][i]===id)b.classList.add('active');});
+  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();
+}
+function switchTab(id,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(id==='l2')renderTakt();if(id==='l3')renderL3();if(id==='l4')renderL4();
+}
+function reRenderCurrent(){
+  const views=['l1','l2','l3','l4'];
+  const cur=views.find(v=>document.getElementById(v).classList.contains('active'));
+  if(cur==='l1')renderL1();else if(cur==='l2')renderTakt();else if(cur==='l3')renderL3();else if(cur==='l4')renderL4();
+}
+function onFilter(){if(document.getElementById('l2').classList.contains('active'))renderTakt();}
+
+// ══════════════════════════════════════════════════════
+//  IMPORT / EXPORT
+// ══════════════════════════════════════════════════════
+function openImport(){document.getElementById('impMo').classList.add('open');}
+function closeImp(){document.getElementById('impMo').classList.remove('open');}
+function closeAllModals(){['smMo','rbMo','atMo','impMo'].forEach(id=>document.getElementById(id).classList.remove('open'));}
+function handleDrop(ev){ev.preventDefault();document.getElementById('dz').classList.remove('over');const f=ev.dataTransfer.files[0];if(f)handleFile(f);}
+function handleFile(f){if(!f)return;const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const data=XLSX.utils.sheet_to_json(ws,{raw:false});showToast(`Imported ${data.length} rows ✓`);}catch(err){alert('Error: '+err.message);}};r.readAsBinaryString(f);closeImp();}
+
+function exportXLSX(){
+  const wb=XLSX.utils.book_new();
+  // L1
+  const l1=[['Block','Phase','Trade','Start','End','Dur','Status','%','Remarks','UpdatedBy','OpenRBs']];
+  BLOCKS.forEach(b=>b.phases.forEach(p=>{const s=getS(pKey(b.id,p.name));const rb=phaseRbCount(b.id,p.name);l1.push([b.name,p.name,p.trade,p.start,p.end,p.dur,s.status,s.pct,s.remarks,s.updatedBy,rb]);}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(l1),'L1_Milestones');
+  // L2
+  const wks=[];let d2=new Date('2026-01-05');const we2=new Date('2027-06-30');while(d2<=we2){wks.push(new Date(d2));d2.setDate(d2.getDate()+7);}
+  const MW=Math.min(wks.length,52);
+  const l2=[['Block','Level',...wks.slice(0,MW).map(w=>fS(w))]];
+  BLOCKS.forEach(blk=>{
+    const rws=[];rws.push({blk,fl:0,lbl:'Sub-str'});for(let fl=1;fl<=blk.floors;fl++)rws.push({blk,fl,lbl:`Floor ${fl}`});
+    rws.forEach(({blk:bk,fl,lbl})=>{const row=[bk.name,lbl];wks.slice(0,MW).forEach(w=>{const wE=new Date(w);wE.setDate(wE.getDate()+6);let a='';bk.phases.forEach(ph=>{const ps=new Date(ph.start),pe=new Date(ph.end);if(w<=pe&&wE>=ps)a=`${ph.trade}[${getS(pKey(bk.id,ph.name)).status}]`;});row.push(a);});l2.push(row);});
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(l2),'L2_TaktMatrix');
+  // L3
+  const la=[['Wk','Start','End','Block','Phase','Trade','Status','%','Remarks','OpenRBs']];
+  const laS=new Date(document.getElementById('laStart').value||'2026-10-05');
+  for(let w=0;w<6;w++){const ws2=new Date(laS);ws2.setDate(ws2.getDate()+w*7);const wend=new Date(ws2);wend.setDate(wend.getDate()+6);
+    BLOCKS.forEach(blk=>blk.phases.forEach(ph=>{const ps=new Date(ph.start),pe=new Date(ph.end);if(ws2<=pe&&wend>=ps){const s=getS(pKey(blk.id,ph.name));const rb=phaseRbCount(blk.id,ph.name);la.push([`W${w+1}`,fS(ws2),fS(wend),blk.name,ph.name,ph.trade,s.status,s.pct,s.remarks,rb]);}}));}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(la),'L3_Lookahead');
+  // L4
+  const ws3=getWk();const wk3=ws3.toISOString().slice(0,10);
+  const l4=[['Day','Date','Task','Block','Trade','Done','Status','%','Remarks']];
+  BLOCKS.forEach(blk=>blk.phases.forEach(ph=>{const ps=new Date(ph.start),pe=new Date(ph.end);const wend=new Date(ws3);wend.setDate(ws3.getDate()+6);if(ws3<=pe&&wend>=ps){const tid=`${blk.id}|${ph.name}`;const done=(TDONE[wk3]||{})[tid]||false;const di=Math.abs(hStr(tid))%6;const dd=new Date(ws3);dd.setDate(ws3.getDate()+di);const s=getS(pKey(blk.id,ph.name));l4.push([DAYS[di],fmt(dd),ph.name,blk.name,ph.trade,done?'✓':'',s.status,s.pct,s.remarks]);}}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(l4),'L4_WeeklyPlan');
+  // Roadblocks
+  const rbSheet=[['ID','Category','Cat Label','Description','Block','Phase','Due Date','Owner','Impact','Action Plan','Level','Resolved','Days Overdue','Created']];
+  RB.forEach(r=>{const tm=TIMSS[r.cat]||{l:r.cat};const blk=BLOCKS.find(b=>b.id===r.block);const ov=r.due&&!r.resolved?Math.max(0,-daysFromNow(r.due)):0;rbSheet.push([r.id,r.cat,tm.l,r.desc,blk?.name||r.block||'',r.phase,r.due,r.owner,r.impact,r.action,r.level.toUpperCase(),r.resolved?'Yes':'No',ov,r.createdAt]);});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rbSheet),'Roadblocks_TIMSS');
+  // PPC History
+  const ppcSheet=[['Week','Planned','Done','PPC%']];
+  Object.entries(PPC_H).sort().forEach(([k,v])=>{ppcSheet.push([k,v.planned,v.done,v.planned?Math.round(v.done/v.planned*100):0]);});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ppcSheet),'PPC_History');
+  XLSX.writeFile(wb,'SKWPBD_TaktPlan.xlsx');
+  showToast('Exported 6 sheets: L1–L4 + Roadblocks (TIMSS) + PPC History ✓');
+}
+
+// INIT
+renderL1();
+</script>
+</body>
+</html>
